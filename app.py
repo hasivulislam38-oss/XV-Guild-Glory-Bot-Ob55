@@ -3592,6 +3592,9 @@ async def api_admin_users(request):
             "created": v.get("created", 0),
             "tg_id": v.get("tg_id"),
             "tg_username": v.get("tg_username"),
+            "access_revoked": bool(v.get("access_revoked", False)),
+            "banned": bool(v.get("banned", False)),
+            "vip_bypass": bool(v.get("vip_bypass", False)),
         }
         for k, v in load_users().items()
     ]
@@ -3740,6 +3743,14 @@ async def api_admin_user_action(request):
         del users[username]
         save_users(users)
         return aiohttp.web.json_response({"ok": True})
+    if action in ("grant", "unlock", "revoke", "lock", "ban", "unban", "vip", "unvip"):
+        norm_m = {"unlock": "grant", "lock": "revoke"}.get(action, action)
+        ok_a, msg_a, target_tid = _tg_cb_set_user_access(username, norm_m)
+        if ok_a and target_tid and norm_m in ("grant", "vip", "unban") and tg_bot_manager.running:
+            tok = tg_bot_manager.load_config().get("bot_token", "")
+            if tok:
+                asyncio.create_task(tg_bot_manager.send_msg(tok, target_tid, "✅ <b>Admin has restored your Bot Access!</b> Send /start to continue."))
+        return aiohttp.web.json_response({"ok": ok_a, "message": msg_a if ok_a else None, "error": None if ok_a else msg_a})
     return aiohttp.web.json_response({"ok": False, "error": "Invalid user action"})
 
 
@@ -4139,6 +4150,105 @@ async def _tg_cb_bulk_action(action: str) -> str:
     return "Done"
 
 
+def _tg_cb_pause_user_squads(uname_key: str, pause: bool) -> int:
+    users = load_users()
+    u = users.get(uname_key, {})
+    my_cids = {str(g.get("clan_id") or g.get("guild_id") or "") for g in u.get("guilds", [])}
+    if not my_cids:
+        return 0
+    cnt = 0
+    for t in load_all_team_files():
+        if str(t.get("clan_id") or "") in my_cids:
+            for a in t.get("accounts", []):
+                uid_a = str(a.get("uid") or a.get("account_id") or "")
+                if uid_a:
+                    bot_state.toggle_pause(uid_a, pause)
+                    cnt += 1
+    return cnt
+
+
+def _tg_cb_set_user_access(target_raw: str, mode: str):
+    """
+    mode: 'grant' | 'revoke' | 'vip' | 'unvip' | 'ban' | 'unban'
+    Returns (ok: bool, message: str, tg_id: Optional[int])
+    """
+    t = str(target_raw or "").strip()
+    if not t:
+        return False, "Target username or UID required", None
+    users = load_users()
+    matched_key = None
+    low = t.lower()
+    if low in users:
+        matched_key = low
+    elif f"tg_{t}" in users:
+        matched_key = f"tg_{t}"
+    elif t.lstrip("-").isdigit():
+        tid = int(t)
+        for k, v in users.items():
+            if int(v.get("tg_id") or 0) == tid:
+                matched_key = k
+                break
+        if not matched_key:
+            matched_key = f"tg_{tid}"
+            raw_pw = "r4-" + secrets.token_hex(3)
+            users[matched_key] = {
+                "password": _hash_password(raw_pw),
+                "web_plain_hint": raw_pw,
+                "is_admin": False,
+                "credits": 0,
+                "bonus_claimed": False,
+                "tg_id": tid,
+                "guilds": [],
+                "created": time.time(),
+            }
+    if not matched_key:
+        return False, f"User '{t}' not found", None
+
+    u = users[matched_key]
+    tg_id_out = int(u["tg_id"]) if u.get("tg_id") else None
+
+    if mode == "grant":
+        u["access_revoked"] = False
+        u["banned"] = False
+        save_users(users)
+        resumed = _tg_cb_pause_user_squads(matched_key, False)
+        return True, f"Access restored for {matched_key}" + (f" ({resumed} bots resumed)" if resumed else ""), tg_id_out
+
+    if mode == "vip":
+        u["vip_bypass"] = True
+        u["access_revoked"] = False
+        u["banned"] = False
+        save_users(users)
+        _tg_cb_pause_user_squads(matched_key, False)
+        return True, f"VIP Force-Join Bypass granted to {matched_key}", tg_id_out
+
+    if mode == "unvip":
+        u["vip_bypass"] = False
+        save_users(users)
+        return True, f"VIP Bypass removed from {matched_key}", tg_id_out
+
+    if mode == "revoke":
+        u["access_revoked"] = True
+        save_users(users)
+        paused = _tg_cb_pause_user_squads(matched_key, True)
+        return True, f"Access locked for {matched_key}" + (f" ({paused} bots paused)" if paused else ""), tg_id_out
+
+    if mode == "ban":
+        u["banned"] = True
+        u["access_revoked"] = True
+        save_users(users)
+        paused = _tg_cb_pause_user_squads(matched_key, True)
+        return True, f"Banned {matched_key}" + (f" ({paused} bots paused)" if paused else ""), tg_id_out
+
+    if mode == "unban":
+        u["banned"] = False
+        u["access_revoked"] = False
+        save_users(users)
+        return True, f"Unbanned {matched_key}", tg_id_out
+
+    return False, f"Unknown access mode '{mode}'", tg_id_out
+
+
 def _tg_cb_create_notice(title: str, message: str):
     notices = load_notices()
     notices.append({"id": secrets.token_hex(6), "title": title, "message": message, "active": True, "created": time.time()})
@@ -4166,6 +4276,8 @@ tg_bot_manager = TelegramBotManager(
         "bulk_action": _tg_cb_bulk_action,
         "get_logs": lambda n=20: list(bot_state.logs[-n:]),
         "create_notice": _tg_cb_create_notice,
+        "pause_user_squads": _tg_cb_pause_user_squads,
+        "set_user_access": _tg_cb_set_user_access,
     },
 )
 

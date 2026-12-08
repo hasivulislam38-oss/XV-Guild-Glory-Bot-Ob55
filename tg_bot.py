@@ -1,7 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 r4advai GLORY — Full Async Telegram Bot Engine (Zero External Dependencies, Pure aiohttp)
-Integrated directly with Web Dashboard, Admin Panel, Credit/Redeem System & BR Engine.
+Features:
+- Force-Join Channel Verification (supports public @channel or numeric -100... + custom invite link)
+- Automatic Bot Access Revocation/Lock when a user leaves a required channel!
+- Admin Grant/Revoke User Access (Restore access after channel leave, Ban/Unban, or VIP Force-Join Bypass)
+- Free /start Bonus (4 Credits default), 1 Credit = 1 Bot (4 Credits = Full Squad)
+- Redeem Code System, Live Squad Control, Export Credentials & Master Admin Panel
 """
 
 import asyncio
@@ -16,7 +21,7 @@ import aiohttp
 class TelegramBotManager:
     def __init__(self, config_path: str, callbacks: Dict[str, Callable]):
         self.config_path = config_path
-        self.cb = callbacks  # Bridge callbacks into app.py state & functions
+        self.cb = callbacks
         self.task: Optional[asyncio.Task] = None
         self.running: bool = False
         self.bot_info: Optional[dict] = None
@@ -25,16 +30,92 @@ class TelegramBotManager:
         self.processed_updates: int = 0
         self.offset: int = 0
 
-        # Conversational states per user_id: {"action": ..., "data": ...}
         self.user_states: Dict[int, dict] = {}
-        # Launch draft per user_id: {"region": "BD", "count": 4}
         self.launch_drafts: Dict[int, dict] = {}
 
-    # ==================== CONFIG PERSISTENCE ====================
+    # ==================== CONFIG & CHANNEL PARSING ====================
+    @staticmethod
+    def _normalize_channels(raw: Any) -> List[dict]:
+        """
+        Accepts list of dicts OR comma/newline separated strings like:
+        - "@r4advai_channel"
+        - "https://t.me/r4advai_channel"
+        - "-1001234567890|https://t.me/+InviteHash|Official Channel"
+        Returns normalized list: [{"chat_id": "@...", "invite_link": "https://t.me/...", "title": "..."}]
+        """
+        out: List[dict] = []
+        if isinstance(raw, str):
+            items = [x.strip() for x in raw.replace("\r", "\n").replace(",", "\n").split("\n") if x.strip()]
+        elif isinstance(raw, list):
+            items = raw
+        else:
+            return out
+
+        for item in items:
+            if isinstance(item, dict):
+                cid = str(item.get("chat_id") or "").strip()
+                inv = str(item.get("invite_link") or "").strip()
+                ttl = str(item.get("title") or "").strip()
+            else:
+                parts = [p.strip() for p in str(item).split("|") if p.strip()]
+                if not parts:
+                    continue
+                cid = parts[0]
+                inv = parts[1] if len(parts) >= 2 else ""
+                ttl = parts[2] if len(parts) >= 3 else ""
+
+            if not cid:
+                continue
+
+            # Convert t.me/username URL into @username
+            if cid.startswith("https://t.me/") or cid.startswith("http://t.me/") or cid.startswith("t.me/"):
+                slug = cid.split("t.me/", 1)[1].strip("/").split("?")[0]
+                if slug and not slug.startswith("+") and not slug.startswith("joinchat"):
+                    inv = inv or f"https://t.me/{slug}"
+                    cid = f"@{slug}"
+                else:
+                    # Private invite link without chat_id cannot be verified unless chat_id given
+                    inv = inv or (cid if cid.startswith("http") else f"https://{cid}")
+
+            if not cid.startswith("@") and not cid.lstrip("-").isdigit() and not cid.startswith("http"):
+                cid = "@" + cid
+
+            if not inv:
+                if cid.startswith("@"):
+                    inv = f"https://t.me/{cid.lstrip('@')}"
+                else:
+                    inv = "https://t.me/"
+
+            if not ttl:
+                ttl = cid if cid.startswith("@") else "Official Channel"
+
+            out.append({"chat_id": cid, "invite_link": inv, "title": ttl})
+        return out
+
+    @staticmethod
+    def channels_to_text(channels: List[dict]) -> str:
+        lines = []
+        for ch in (channels or []):
+            cid = str(ch.get("chat_id") or "").strip()
+            inv = str(ch.get("invite_link") or "").strip()
+            ttl = str(ch.get("title") or "").strip()
+            if cid.startswith("@") and inv == f"https://t.me/{cid.lstrip('@')}" and (not ttl or ttl == cid):
+                lines.append(cid)
+            elif ttl and ttl != "Official Channel" and ttl != cid:
+                lines.append(f"{cid} | {inv} | {ttl}")
+            elif inv and inv != "https://t.me/":
+                lines.append(f"{cid} | {inv}")
+            else:
+                lines.append(cid)
+        return "\n".join(lines)
+
     def load_config(self) -> dict:
         default_cfg = {
             "bot_token": os.environ.get("TG_BOT_TOKEN", ""),
             "admin_ids": [],
+            "force_channels": [],
+            "lock_on_leave": True,
+            "pause_bots_on_leave": True,
             "start_bonus": 4,
             "cost_per_bot": 1,
             "auto_start": True,
@@ -48,17 +129,19 @@ class TelegramBotManager:
                 data = json.load(f)
             if isinstance(data, dict):
                 merged = {**default_cfg, **data}
-                # Normalize admin_ids to list of ints
                 raw_ids = merged.get("admin_ids", [])
-                clean_ids = []
                 if isinstance(raw_ids, str):
                     raw_ids = [x.strip() for x in raw_ids.replace(";", ",").split(",") if x.strip()]
+                clean_ids = []
                 if isinstance(raw_ids, list):
                     for x in raw_ids:
                         s = str(x).strip()
                         if s.lstrip("-").isdigit():
                             clean_ids.append(int(s))
                 merged["admin_ids"] = list(dict.fromkeys(clean_ids))
+                merged["force_channels"] = self._normalize_channels(merged.get("force_channels", []))
+                merged["lock_on_leave"] = bool(merged.get("lock_on_leave", True))
+                merged["pause_bots_on_leave"] = bool(merged.get("pause_bots_on_leave", True))
                 merged["start_bonus"] = max(0, int(merged.get("start_bonus", 4) or 0))
                 merged["cost_per_bot"] = max(1, int(merged.get("cost_per_bot", 1) or 1))
                 merged["auto_start"] = bool(merged.get("auto_start", True))
@@ -71,7 +154,6 @@ class TelegramBotManager:
         cfg = self.load_config()
         if "bot_token" in new_data and new_data["bot_token"] is not None:
             tok = str(new_data["bot_token"]).strip()
-            # Keep existing token if masked placeholder passed
             if tok and "..." not in tok and "••" not in tok:
                 cfg["bot_token"] = tok
             elif tok == "":
@@ -87,6 +169,12 @@ class TelegramBotManager:
                     if s.lstrip("-").isdigit():
                         clean_ids.append(int(s))
             cfg["admin_ids"] = list(dict.fromkeys(clean_ids))
+        if "force_channels" in new_data:
+            cfg["force_channels"] = self._normalize_channels(new_data["force_channels"])
+        if "lock_on_leave" in new_data:
+            cfg["lock_on_leave"] = bool(new_data["lock_on_leave"])
+        if "pause_bots_on_leave" in new_data:
+            cfg["pause_bots_on_leave"] = bool(new_data["pause_bots_on_leave"])
         if "start_bonus" in new_data:
             cfg["start_bonus"] = max(0, int(new_data["start_bonus"] or 0))
         if "cost_per_bot" in new_data:
@@ -106,12 +194,17 @@ class TelegramBotManager:
         cfg = self.load_config()
         tok = cfg.get("bot_token", "")
         masked = (tok[:8] + "••••••••" + tok[-5:]) if len(tok) > 15 else ("Configured" if tok else "")
+        f_chans = cfg.get("force_channels", [])
         return {
             "running": bool(self.running and self.task and not self.task.done()),
             "bot_info": self.bot_info,
             "has_token": bool(tok),
             "masked_token": masked,
             "admin_ids": cfg.get("admin_ids", []),
+            "force_channels": f_chans,
+            "force_channels_text": self.channels_to_text(f_chans),
+            "lock_on_leave": cfg.get("lock_on_leave", True),
+            "pause_bots_on_leave": cfg.get("pause_bots_on_leave", True),
             "start_bonus": cfg.get("start_bonus", 4),
             "cost_per_bot": cfg.get("cost_per_bot", 1),
             "auto_start": cfg.get("auto_start", True),
@@ -130,23 +223,20 @@ class TelegramBotManager:
             self.last_error = "Bot token is empty"
             return False, "Bot token is required"
 
-        # Validate token with getMe
         ok, me_or_err = await self._api_call(token, "getMe", {})
         if not ok or not isinstance(me_or_err, dict):
             self.last_error = str(me_or_err or "Invalid Telegram Bot Token")
             return False, self.last_error
 
-        # Clear any existing webhook so getUpdates works cleanly
         await self._api_call(token, "deleteWebhook", {"drop_pending_updates": False})
 
-        # Set bot commands menu
         await self._api_call(token, "setMyCommands", {
             "commands": [
                 {"command": "start", "description": "Start bot & claim 4 free bonus credits"},
                 {"command": "launch", "description": "Launch BR Rank Glory Squad"},
                 {"command": "squads", "description": "Manage live guilds & bots"},
                 {"command": "redeem", "description": "Redeem coupon code for credits"},
-                {"command": "wallet", "description": "Check credits balance & profile"},
+                {"command": "wallet", "description": "Check credits balance & Web login"},
                 {"command": "admin", "description": "Admin control center (Admin UID only)"},
             ]
         })
@@ -206,7 +296,6 @@ class TelegramBotManager:
             payload["reply_markup"] = reply_markup
         ok, res = await self._api_call(token, "sendMessage", payload, http_timeout=15.0)
         if not ok:
-            # Fallback plain text if HTML failed
             payload.pop("parse_mode", None)
             ok, res = await self._api_call(token, "sendMessage", payload, http_timeout=15.0)
         return res if ok else None
@@ -256,7 +345,11 @@ class TelegramBotManager:
                 ok, updates = await self._api_call(
                     token,
                     "getUpdates",
-                    {"offset": self.offset, "timeout": 25, "allowed_updates": ["message", "callback_query"]},
+                    {
+                        "offset": self.offset,
+                        "timeout": 25,
+                        "allowed_updates": ["message", "callback_query", "chat_member"],
+                    },
                     http_timeout=35.0,
                 )
                 if not ok:
@@ -284,39 +377,258 @@ class TelegramBotManager:
 
     async def _handle_update_safe(self, token: str, upd: dict):
         try:
-            if "message" in upd:
+            if "chat_member" in upd:
+                await self._on_chat_member(token, upd["chat_member"])
+            elif "message" in upd:
                 await self._on_message(token, upd["message"])
             elif "callback_query" in upd:
                 await self._on_callback(token, upd["callback_query"])
         except Exception as e:
             self._log(f"[TELEGRAM HANDLER ERR] {e}", "error")
 
+    # ==================== FORCE-JOIN & ACCESS REVOCATION ====================
+    def _matches_configured_channel(self, chat_obj: dict, force_channels: List[dict]) -> Optional[dict]:
+        cid_num = str(chat_obj.get("id") or "")
+        uname = str(chat_obj.get("username") or "").lower()
+        for ch in force_channels:
+            target = str(ch.get("chat_id") or "").strip()
+            if target == cid_num:
+                return ch
+            if uname and target.lower().lstrip("@") == uname:
+                return ch
+        return None
+
+    async def _on_chat_member(self, token: str, cm: dict):
+        """
+        Instant real-time detection when a user leaves or gets kicked from a required channel!
+        Revokes their bot access immediately (and optionally pauses their active squads).
+        """
+        cfg = self.load_config()
+        f_chans = cfg.get("force_channels", [])
+        if not f_chans:
+            return
+        chat_obj = cm.get("chat") or {}
+        matched_ch = self._matches_configured_channel(chat_obj, f_chans)
+        if not matched_ch:
+            return
+
+        new_mem = cm.get("new_chat_member") or {}
+        user_obj = new_mem.get("user") or {}
+        tg_id = int(user_obj.get("id") or 0)
+        new_status = str(new_mem.get("status") or "").lower()
+        if not tg_id or user_obj.get("is_bot") or self._is_admin(tg_id):
+            return
+
+        if new_status in ("left", "kicked"):
+            await self._handle_user_left_channel(token, tg_id, matched_ch)
+
+    async def _handle_user_left_channel(self, token: str, tg_id: int, ch_info: dict):
+        cfg = self.load_config()
+        users = self.cb["load_users"]()
+        uname_key = None
+        for k, v in users.items():
+            if int(v.get("tg_id") or 0) == tg_id:
+                uname_key = k
+                break
+        if not uname_key:
+            return
+        u = users[uname_key]
+        if u.get("vip_bypass"):
+            return
+
+        ch_title = ch_info.get("title") or ch_info.get("chat_id") or "Required Channel"
+        if cfg.get("lock_on_leave", True):
+            u["access_revoked"] = True
+            u["revoked_reason"] = f"Left channel {ch_title}"
+            u["revoked_at"] = time.time()
+        u["channel_verified"] = False
+        self.cb["save_users"](users)
+
+        paused_cnt = 0
+        if cfg.get("pause_bots_on_leave", True) and "pause_user_squads" in self.cb:
+            try:
+                paused_cnt = self.cb["pause_user_squads"](uname_key, True)
+            except Exception:
+                pass
+
+        self._log(f"[FORCE-JOIN] User {uname_key} ({tg_id}) left {ch_title} -> Bot access revoked! (Paused {paused_cnt} bots)", "warning")
+
+        lock_note = (
+            "⛔ <b>BOT ACCESS REVOKED!</b>\n"
+            "━━━━━━━━━━━━━━━━━━━━━━\n"
+            f"You left our required channel (<b>{self._esc(ch_title)}</b>)!\n\n"
+            + (
+                "🔒 Your account access has been <b>locked</b> because leaving the channel revokes bot permission. "
+                "Please re-join the channel and contact Admin to restore your access!"
+                if cfg.get("lock_on_leave", True)
+                else "⚠️ Please re-join the channel below and tap <b>✅ Verify Join</b> to use the bot again!"
+            )
+            + (f"\n⏸️ <i>Your {paused_cnt} active bot(s) have also been paused.</i>" if paused_cnt else "")
+        )
+        await self.send_msg(token, tg_id, lock_note, reply_markup=self._force_join_kb(cfg.get("force_channels", [])))
+
+    async def _check_channel_membership(self, token: str, tg_id: int) -> Tuple[bool, List[dict]]:
+        """
+        Calls Telegram getChatMember on every configured force_channel on EVERY interaction!
+        Returns (all_joined, list_of_missing_channels).
+        """
+        cfg = self.load_config()
+        f_chans = cfg.get("force_channels", [])
+        if not f_chans:
+            return True, []
+
+        missing = []
+        for ch in f_chans:
+            cid = str(ch.get("chat_id") or "").strip()
+            if not cid or cid.startswith("http"):
+                continue
+            ok, mem = await self._api_call(token, "getChatMember", {"chat_id": cid, "user_id": tg_id}, http_timeout=10.0)
+            if not ok:
+                # If bot is not yet admin in that channel or invalid chat_id, log warning so admin knows
+                self._log(f"[FORCE-JOIN WARN] Cannot check {cid} for {tg_id}: {mem} (Make sure bot is Admin in {cid}!)", "warning")
+                missing.append(ch)
+                continue
+            status = str((mem or {}).get("status") or "").lower()
+            is_member_flag = bool((mem or {}).get("is_member", False))
+            if status in ("creator", "administrator", "member") or (status == "restricted" and is_member_flag):
+                continue
+            missing.append(ch)
+
+        return (len(missing) == 0), missing
+
+    def _force_join_kb(self, channels: List[dict]) -> dict:
+        rows = []
+        for idx, ch in enumerate(channels, 1):
+            ttl = ch.get("title") or ch.get("chat_id") or f"Channel #{idx}"
+            inv = ch.get("invite_link") or "https://t.me/"
+            rows.append([{"text": f"📢 Join {ttl}", "url": inv}])
+        cfg = self.load_config()
+        sup = cfg.get("support_username", "")
+        if sup:
+            rows.append([{"text": "💬 Contact Admin Support", "url": f"https://t.me/{sup}"}])
+        rows.append([{"text": "✅ Joined! Verify Access", "callback_data": "fjoin:verify"}])
+        return {"inline_keyboard": rows}
+
+    async def _enforce_access_gate(self, token: str, chat_id: int, from_user: dict, is_verify_click: bool = False, cb_id: str = "") -> Tuple[bool, Optional[str], Optional[dict], bool, int]:
+        """
+        Central security gate before ANY user command or button!
+        1. Registers/loads user (WITHOUT giving bonus yet if they haven't joined channel!)
+        2. Admins & VIP-bypass users always pass.
+        3. Checks if user is Banned or Access-Revoked (left channel earlier).
+        4. Verifies live channel membership via getChatMember:
+           - If user previously had channel_verified=True and now is missing -> triggers Left-Channel Revocation!
+           - If user hasn't joined yet -> blocks & shows Join Channel buttons.
+        5. Once verified -> grants the 4-Credit Free Start Bonus (one-time) & lets them through!
+        """
+        tg_id = int(from_user.get("id") or 0)
+        uname_key, u = self._get_or_create_base_user(from_user)
+        cfg = self.load_config()
+        bonus_amt = int(cfg.get("start_bonus", 4))
+
+        # Admin or VIP Bypass -> full access immediately
+        if self._is_admin(tg_id) or u.get("vip_bypass"):
+            just_claimed = self._grant_bonus_if_unclaimed(uname_key, bonus_amt)
+            users = self.cb["load_users"]()
+            return True, uname_key, users[uname_key], just_claimed, bonus_amt
+
+        # Hard Admin Ban check
+        if u.get("banned"):
+            reason = u.get("ban_reason") or "Banned by Administrator"
+            if cb_id:
+                await self.answer_cb(token, cb_id, f"⛔ Access Denied: {reason}", alert=True)
+            else:
+                await self.send_msg(
+                    token,
+                    chat_id,
+                    f"⛔ <b>ACCOUNT BANNED</b>\n━━━━━━━━━━━━━━━━━━━━━━\nReason: <b>{self._esc(reason)}</b>\nContact Admin if you believe this is a mistake.",
+                )
+            return False, uname_key, u, False, bonus_amt
+
+        # Check live membership first so we detect leaves even on polling
+        f_chans = cfg.get("force_channels", [])
+        if f_chans:
+            all_ok, missing = await self._check_channel_membership(token, tg_id)
+            if not all_ok:
+                # Did this user PREVIOUSLY verify and then leave the channel?
+                if u.get("channel_verified") and not u.get("access_revoked"):
+                    await self._handle_user_left_channel(token, tg_id, missing[0])
+                    users = self.cb["load_users"]()
+                    u = users.get(uname_key, u)
+                    if cb_id:
+                        await self.answer_cb(token, cb_id, "⛔ You left our channel! Access revoked.", alert=True)
+                    return False, uname_key, u, False, bonus_amt
+
+                # If already access_revoked and still hasn't joined
+                if u.get("access_revoked"):
+                    msg_txt = (
+                        "🔒 <b>BOT ACCESS LOCKED (LEFT CHANNEL)</b>\n"
+                        "━━━━━━━━━━━━━━━━━━━━━━\n"
+                        f"Your bot access was revoked because you left our channel.\n"
+                        f"🆔 Your Telegram UID: <code>{tg_id}</code>\n\n"
+                        "1️⃣ Re-join all required channel(s) below.\n"
+                        "2️⃣ Ask the <b>Admin</b> to restore your access!"
+                    )
+                else:
+                    msg_txt = (
+                        "📢 <b>FORCE JOIN REQUIRED!</b>\n"
+                        "━━━━━━━━━━━━━━━━━━━━━━\n"
+                        f"To use <b>r4advai GLORY BOT</b> and claim your <b>+{bonus_amt} Free Bonus Credits</b>, you MUST join our official channel(s) below!\n\n"
+                        "⚠️ <i>Warning: If you leave the channel later, the bot will automatically revoke your access!</i>"
+                    )
+                if cb_id:
+                    await self.answer_cb(token, cb_id, "❌ You haven't joined all required channels yet!", alert=True)
+                if not is_verify_click or not cb_id:
+                    await self.send_msg(token, chat_id, msg_txt, reply_markup=self._force_join_kb(missing))
+                return False, uname_key, u, False, bonus_amt
+
+        # User IS in all channels now! Check if access_revoked is still active (requires Admin approval when lock_on_leave=True)
+        if u.get("access_revoked"):
+            if cfg.get("lock_on_leave", True):
+                if cb_id:
+                    await self.answer_cb(token, cb_id, "🔒 Access locked for leaving channel! Contact Admin to re-enable.", alert=True)
+                await self.send_msg(
+                    token,
+                    chat_id,
+                    "🔒 <b>ACCESS PENDING ADMIN APPROVAL</b>\n"
+                    "━━━━━━━━━━━━━━━━━━━━━━\n"
+                    "Because you previously left our channel, your bot access was revoked.\n"
+                    f"🆔 Your Telegram UID: <code>{tg_id}</code>\n\n"
+                    "Please send your UID to the <b>Admin</b> so they can re-grant your access from the Admin Panel!",
+                    reply_markup=self._force_join_kb([]),
+                )
+                return False, uname_key, u, False, bonus_amt
+            else:
+                # Auto-unlock if admin disabled strict lock_on_leave
+                users = self.cb["load_users"]()
+                users[uname_key]["access_revoked"] = False
+                self.cb["save_users"](users)
+
+        # Mark channel_verified = True and grant 4-credit welcome bonus if not yet claimed!
+        users = self.cb["load_users"]()
+        if not users[uname_key].get("channel_verified"):
+            users[uname_key]["channel_verified"] = True
+            self.cb["save_users"](users)
+        just_claimed = self._grant_bonus_if_unclaimed(uname_key, bonus_amt)
+        users = self.cb["load_users"]()
+        return True, uname_key, users[uname_key], just_claimed, bonus_amt
+
     # ==================== USER & ADMIN HELPERS ====================
     def _is_admin(self, tg_id: int) -> bool:
         cfg = self.load_config()
         return int(tg_id) in cfg.get("admin_ids", [])
 
-    def _ensure_tg_user(self, from_user: dict) -> Tuple[str, dict, bool, int]:
-        """
-        Ensures a unified user record exists in users.json for this Telegram user.
-        Returns (username_key, user_dict, bonus_just_claimed, bonus_amount).
-        """
+    def _get_or_create_base_user(self, from_user: dict) -> Tuple[str, dict]:
         tg_id = int(from_user.get("id", 0))
         tg_uname = str(from_user.get("username") or "").strip()
         first_name = str(from_user.get("first_name") or "User").strip()
-
         users = self.cb["load_users"]()
-        cfg = self.load_config()
-        bonus_amt = int(cfg.get("start_bonus", 4))
 
-        # Check if any existing user already linked this tg_id
         uname_key = None
         for k, v in users.items():
             if int(v.get("tg_id") or 0) == tg_id:
                 uname_key = k
                 break
 
-        just_claimed = False
         if not uname_key:
             uname_key = f"tg_{tg_id}"
             raw_pw = "r4-" + secrets.token_hex(3)
@@ -324,17 +636,19 @@ class TelegramBotManager:
                 "password": self.cb["hash_password"](raw_pw),
                 "web_plain_hint": raw_pw,
                 "is_admin": False,
-                "credits": bonus_amt,
-                "bonus_claimed": True,
+                "credits": 0,
+                "bonus_claimed": False,
+                "channel_verified": False,
+                "access_revoked": False,
+                "banned": False,
+                "vip_bypass": False,
                 "tg_id": tg_id,
                 "tg_username": tg_uname,
                 "tg_name": first_name,
                 "guilds": [],
                 "created": time.time(),
             }
-            just_claimed = True
             self.cb["save_users"](users)
-            self._log(f"[TELEGRAM] New user {first_name} ({tg_id}) registered with +{bonus_amt} free bonus credits!", "info")
         else:
             u = users[uname_key]
             changed = False
@@ -344,15 +658,29 @@ class TelegramBotManager:
             if u.get("tg_name") != first_name:
                 u["tg_name"] = first_name
                 changed = True
-            if not u.get("bonus_claimed"):
-                u["credits"] = int(u.get("credits", 0)) + bonus_amt
-                u["bonus_claimed"] = True
-                just_claimed = True
-                changed = True
             if changed:
                 self.cb["save_users"](users)
 
-        return uname_key, users[uname_key], just_claimed, bonus_amt
+        return uname_key, users[uname_key]
+
+    def _grant_bonus_if_unclaimed(self, uname_key: str, bonus_amt: int) -> bool:
+        users = self.cb["load_users"]()
+        u = users.get(uname_key)
+        if not u or u.get("bonus_claimed"):
+            return False
+        u["credits"] = int(u.get("credits", 0)) + bonus_amt
+        u["bonus_claimed"] = True
+        self.cb["save_users"](users)
+        self._log(f"[TELEGRAM] User {uname_key} verified & received +{bonus_amt} free start bonus credits!", "info")
+        return True
+
+    def _ensure_tg_user(self, from_user: dict) -> Tuple[str, dict, bool, int]:
+        """Direct helper used when no force-join channels are set or for tests."""
+        uname_key, _ = self._get_or_create_base_user(from_user)
+        bonus_amt = int(self.load_config().get("start_bonus", 4))
+        claimed = self._grant_bonus_if_unclaimed(uname_key, bonus_amt)
+        users = self.cb["load_users"]()
+        return uname_key, users[uname_key], claimed, bonus_amt
 
     @staticmethod
     def _esc(s: Any) -> str:
@@ -389,7 +717,7 @@ class TelegramBotManager:
         first = self._esc(from_user.get("first_name") or "Player")
         credits = int(u.get("credits", 0))
         guilds_cnt = len(u.get("guilds", []))
-        role_badge = "👑 <b>ADMIN</b>" if self._is_admin(tg_id) else "⚡ <b>PRO MEMBER</b>"
+        role_badge = "👑 <b>ADMIN</b>" if self._is_admin(tg_id) else ("💎 <b>VIP</b>" if u.get("vip_bypass") else "⚡ <b>VERIFIED</b>")
 
         bonus_banner = ""
         if just_claimed and bonus_amt > 0:
@@ -468,6 +796,10 @@ class TelegramBotManager:
         return {
             "inline_keyboard": [
                 [
+                    {"text": "📢 Force-Join Channels", "callback_data": "adm:fjoin"},
+                    {"text": "🔓 User Access / Unlock", "callback_data": "adm:access"},
+                ],
+                [
                     {"text": "🎟️ Create Redeem Code", "callback_data": "adm:mkcoupon"},
                     {"text": "📋 Unused Codes", "callback_data": "adm:coupons"},
                 ],
@@ -485,7 +817,7 @@ class TelegramBotManager:
                     {"text": "🔄 Restart All", "callback_data": "adm:bulk:restart_all"},
                 ],
                 [
-                    {"text": "📢 Broadcast Notice", "callback_data": "adm:broadcast"},
+                    {"text": "📣 Broadcast Notice", "callback_data": "adm:broadcast"},
                     {"text": "⚙️ Bonus & Pricing", "callback_data": "adm:pricing"},
                 ],
                 [{"text": "⬅️ Back to Main Menu", "callback_data": "menu:home"}],
@@ -495,13 +827,18 @@ class TelegramBotManager:
     def _admin_home_text(self) -> str:
         st = self.cb["get_admin_stats"]()
         cfg = self.load_config()
+        users = self.cb["load_users"]()
+        locked_cnt = sum(1 for v in users.values() if v.get("access_revoked") or v.get("banned"))
+        f_cnt = len(cfg.get("force_channels", []))
         return (
             f"👑 <b>r4advai MASTER ADMIN PANEL</b>\n"
             f"━━━━━━━━━━━━━━━━━━━━━━\n"
-            f"👥 <b>Total Users:</b> {st['total_users']} | 💰 <b>User Credits:</b> {st['total_credits']}\n"
+            f"👥 <b>Total Users:</b> {st['total_users']} | 🔒 <b>Locked/Revoked:</b> {locked_cnt}\n"
+            f"💰 <b>Total User Credits:</b> {st['total_credits']}\n"
             f"🤖 <b>Bots Online:</b> {st['online_bots']} / {st['total_bots']}\n"
             f"🎮 <b>Live Matches:</b> {st['active_matches']} | 🏆 <b>Total Played:</b> {st['total_matches']}\n"
             f"🔥 <b>Live Weekly Glory:</b> {st['total_glory']:,}\n"
+            f"📢 <b>Force-Join Channels:</b> {f_cnt} active (Lock on Leave: {'ON' if cfg.get('lock_on_leave', True) else 'OFF'})\n"
             f"🎟️ <b>Active Coupons:</b> {st['unused_coupons']} unused / {st['total_coupons']} total\n"
             f"🎁 <b>Start Bonus:</b> {cfg['start_bonus']} Cr | <b>Bot Cost:</b> {cfg['cost_per_bot']} Cr\n"
             f"━━━━━━━━━━━━━━━━━━━━━━\n"
@@ -520,15 +857,21 @@ class TelegramBotManager:
         if not tg_id or not text:
             return
 
-        uname_key, u, just_claimed, bonus_amt = self._ensure_tg_user(from_user)
+        # Always let /id work so anyone (or admin) can find their Telegram UID
+        if text.lower().split("@")[0] == "/id":
+            await self.send_msg(token, chat_id, f"🆔 Your Telegram UID: <code>{tg_id}</code>")
+            return
 
-        # Cancel any pending input on /cancel or commands
+        # Enforce Force-Join & Access Gate!
+        allowed, uname_key, u, just_claimed, bonus_amt = await self._enforce_access_gate(token, chat_id, from_user)
+        if not allowed or not uname_key or u is None:
+            return
+
         if text.lower() in ("/cancel", "cancel", "❌ cancel"):
             self.user_states.pop(tg_id, None)
             await self.send_msg(token, chat_id, "✅ Action cancelled.", reply_markup=self._main_menu_kb(tg_id))
             return
 
-        # Command shortcuts even if in state
         if text.startswith("/"):
             self.user_states.pop(tg_id, None)
             parts = text.split(maxsplit=2)
@@ -543,16 +886,11 @@ class TelegramBotManager:
                 )
                 return
 
-            if cmd == "/id":
-                await self.send_msg(token, chat_id, f"🆔 Your Telegram UID: <code>{tg_id}</code>")
-                return
-
             if cmd == "/wallet":
                 await self._send_wallet(token, chat_id, tg_id, uname_key, u)
                 return
 
             if cmd == "/launch":
-                # Support direct `/launch 3101807266 BD 4`
                 if len(parts) >= 2 and parts[1].isdigit():
                     rest = text.split()[1:]
                     clan_id = rest[0]
@@ -582,6 +920,17 @@ class TelegramBotManager:
                 await self._send_squads_list(token, chat_id, tg_id, uname_key, is_admin_all=False)
                 return
 
+            if cmd in ("/grant", "/unlock", "/revoke", "/ban") and self._is_admin(tg_id):
+                if len(parts) < 2:
+                    await self.send_msg(token, chat_id, f"Usage: <code>{cmd} telegram_uid_or_username</code>")
+                    return
+                mode = "grant" if cmd in ("/grant", "/unlock") else ("revoke" if cmd == "/revoke" else "ban")
+                ok_m, res_m, target_tid = self.cb["set_user_access"](parts[1].strip(), mode)
+                if ok_m and target_tid and mode == "grant":
+                    await self.send_msg(token, target_tid, "✅ <b>Your bot access has been restored by Admin!</b> Send /start to continue.")
+                await self.send_msg(token, chat_id, ("✅ " if ok_m else "❌ ") + self._esc(res_m), reply_markup=self._admin_kb())
+                return
+
             if cmd == "/admin":
                 if not self._is_admin(tg_id):
                     await self.send_msg(
@@ -593,7 +942,7 @@ class TelegramBotManager:
                 await self.send_msg(token, chat_id, self._admin_home_text(), reply_markup=self._admin_kb())
                 return
 
-        # Handle conversational state inputs
+        # Conversational states
         state = self.user_states.get(tg_id)
         if state:
             act = state.get("action")
@@ -616,8 +965,45 @@ class TelegramBotManager:
                 await self._execute_launch(token, chat_id, tg_id, uname_key, clan_id, draft["region"], draft["count"])
                 return
 
+            if act == "adm_set_fjoin" and self._is_admin(tg_id):
+                self.user_states.pop(tg_id, None)
+                if text.lower() in ("clear", "none", "off"):
+                    self.save_config({"force_channels": []})
+                    await self.send_msg(token, chat_id, "✅ Force-Join channels cleared (disabled).", reply_markup=self._admin_kb())
+                    return
+                cfg = self.save_config({"force_channels": text})
+                cnt_ch = len(cfg["force_channels"])
+                await self.send_msg(
+                    token,
+                    chat_id,
+                    f"✅ Saved <b>{cnt_ch}</b> Force-Join Channel(s)!\n⚠️ <i>Remember: Make sure this Bot is promoted to <b>Admin</b> inside your channel so it can verify joins & detect leaves!</i>",
+                    reply_markup=self._admin_kb(),
+                )
+                return
+
+            if act == "adm_user_access" and self._is_admin(tg_id):
+                self.user_states.pop(tg_id, None)
+                pts = text.split()
+                if len(pts) < 2:
+                    await self.send_msg(
+                        token,
+                        chat_id,
+                        "❌ Format: <code>grant UID</code> | <code>vip UID</code> | <code>revoke UID</code> | <code>ban UID</code>",
+                        reply_markup=self._admin_kb(),
+                    )
+                    return
+                mode_in, target_in = pts[0].lower().strip(), pts[1].strip()
+                if mode_in not in ("grant", "unlock", "vip", "unvip", "revoke", "lock", "ban", "unban"):
+                    await self.send_msg(token, chat_id, "❌ Unknown mode! Use: <code>grant</code>, <code>vip</code>, <code>revoke</code>, or <code>ban</code>.", reply_markup=self._admin_kb())
+                    return
+                norm_mode = {"unlock": "grant", "lock": "revoke"}.get(mode_in, mode_in)
+                ok_a, msg_a, target_tid = self.cb["set_user_access"](target_in, norm_mode)
+                if ok_a and target_tid and norm_mode in ("grant", "vip", "unban"):
+                    await self.send_msg(token, target_tid, "✅ <b>Admin has granted/restored your Bot Access!</b> Tap /start to use the bot.")
+                await self.send_msg(token, chat_id, ("✅ " if ok_a else "❌ ") + self._esc(msg_a), reply_markup=self._admin_kb())
+                return
+
             if act == "adm_mkcoupon" and self._is_admin(tg_id):
-                # Expect: "<credits> [count] [custom_code]"
                 self.user_states.pop(tg_id, None)
                 tokens_in = text.split()
                 try:
@@ -685,7 +1071,6 @@ class TelegramBotManager:
                 )
                 return
 
-        # Default fallback -> show main menu
         await self.send_msg(
             token,
             chat_id,
@@ -705,7 +1090,23 @@ class TelegramBotManager:
         if not tg_id or not chat_id:
             return
 
-        uname_key, u, just_claimed, bonus_amt = self._ensure_tg_user(from_user)
+        is_verify = (data == "fjoin:verify")
+        allowed, uname_key, u, just_claimed, bonus_amt = await self._enforce_access_gate(
+            token, chat_id, from_user, is_verify_click=is_verify, cb_id=cb_id
+        )
+        if not allowed or not uname_key or u is None:
+            return
+
+        if is_verify:
+            await self.answer_cb(token, cb_id, "✅ Channel Verified! Welcome to r4advai GLORY!")
+            await self.edit_msg(
+                token,
+                chat_id,
+                msg_id,
+                self._home_Text(from_user, uname_key, u, just_claimed, bonus_amt),
+                reply_markup=self._main_menu_kb(tg_id),
+            )
+            return
 
         if data == "menu:home":
             self.user_states.pop(tg_id, None)
@@ -854,7 +1255,6 @@ class TelegramBotManager:
             return
 
         if data.startswith("sq:act:"):
-            # sq:act:<action>:<gid>
             _, _, action, gid = data.split(":", 3)
             ok_act, msg_act = await self.cb["squad_action"](uname_key, self._is_admin(tg_id), gid, action)
             await self.answer_cb(token, cb_id, msg_act, alert=not ok_act)
@@ -884,6 +1284,115 @@ class TelegramBotManager:
                 self.user_states.pop(tg_id, None)
                 await self.answer_cb(token, cb_id)
                 await self.edit_msg(token, chat_id, msg_id, self._admin_home_text(), reply_markup=self._admin_kb())
+                return
+
+            if data == "adm:fjoin":
+                cfg = self.load_config()
+                f_chans = cfg.get("force_channels", [])
+                ch_lines = "\n".join(
+                    f"• <code>{self._esc(c['chat_id'])}</code> → {self._esc(c['invite_link'])}"
+                    for c in f_chans
+                ) or "<i>None configured (Force-Join is currently OFF)</i>"
+                lock_st = "ON 🔒" if cfg.get("lock_on_leave", True) else "OFF 🔓"
+                txt = (
+                    f"📢 <b>FORCE-JOIN CHANNEL SETTINGS</b>\n"
+                    f"━━━━━━━━━━━━━━━━━━━━━━\n"
+                    f"<b>Active Channel(s):</b>\n{ch_lines}\n\n"
+                    f"<b>Lock User on Channel Leave:</b> {lock_st}\n"
+                    f"━━━━━━━━━━━━━━━━━━━━━━\n"
+                    f"⚠️ <i>Make sure this Bot is added as an <b>Admin</b> in your channel so it can check members & auto-revoke leavers!</i>"
+                )
+                kb = {
+                    "inline_keyboard": [
+                        [{"text": "✏️ Set / Update Channel(s)", "callback_data": "adm:fjoin:set"}],
+                        [
+                            {"text": f"Toggle Lock-on-Leave ({lock_st})", "callback_data": "adm:fjoin:toggle_lock"},
+                            {"text": "🗑️ Clear All", "callback_data": "adm:fjoin:clear"},
+                        ],
+                        [{"text": "⬅️ Admin Menu", "callback_data": "adm:home"}],
+                    ]
+                }
+                await self.answer_cb(token, cb_id)
+                await self.edit_msg(token, chat_id, msg_id, txt, reply_markup=kb)
+                return
+
+            if data == "adm:fjoin:toggle_lock":
+                cfg = self.load_config()
+                new_val = not cfg.get("lock_on_leave", True)
+                self.save_config({"lock_on_leave": new_val})
+                await self.answer_cb(token, cb_id, f"Lock on Leave: {'ON' if new_val else 'OFF'}")
+                cq["data"] = "adm:fjoin"
+                await self._on_callback(token, cq)
+                return
+
+            if data == "adm:fjoin:clear":
+                self.save_config({"force_channels": []})
+                await self.answer_cb(token, cb_id, "Force-Join cleared!")
+                cq["data"] = "adm:fjoin"
+                await self._on_callback(token, cq)
+                return
+
+            if data == "adm:fjoin:set":
+                self.user_states[tg_id] = {"action": "adm_set_fjoin"}
+                await self.answer_cb(token, cb_id)
+                await self.send_msg(
+                    token,
+                    chat_id,
+                    "📢 <b>SET FORCE-JOIN CHANNEL(S)</b>\n\n"
+                    "Send your channel username or ID (one per line if multiple):\n"
+                    "• Public channel: <code>@YourChannel</code>\n"
+                    "• Private channel: <code>-1001234567890 | https://t.me/+InviteLink | My Channel</code>\n\n"
+                    "<i>Send <code>clear</code> to turn off Force-Join, or /cancel to abort.</i>",
+                )
+                return
+
+            if data == "adm:access":
+                await self.answer_cb(token, cb_id)
+                users = self.cb["load_users"]()
+                revoked_list = [
+                    (k, v) for k, v in users.items()
+                    if v.get("access_revoked") or v.get("banned")
+                ]
+                lines = [f"🔓 <b>USER ACCESS & LOCKED ACCOUNTS ({len(revoked_list)})</b>\n━━━━━━━━━━━━━━━━━━━━━━"]
+                btn_rows = []
+                if not revoked_list:
+                    lines.append("No locked or banned users right now.")
+                else:
+                    for k, v in revoked_list[:12]:
+                        tid = v.get("tg_id") or k
+                        st_lbl = "🚫 BANNED" if v.get("banned") else "🔒 LEFT CHANNEL"
+                        lines.append(f"• <code>{self._esc(k)}</code> (UID: <code>{tid}</code>) — {st_lbl}")
+                        btn_rows.append([{"text": f"✅ Restore Access: {k}", "callback_data": f"adm:qgrant:{k}"}])
+                lines.append("\n💡 Tap a button to unlock immediately, or tap <b>Manual Grant / Revoke / VIP</b> to control any UID!")
+                btn_rows.append([{"text": "🛠️ Manual Grant / Revoke / VIP by UID", "callback_data": "adm:access:manual"}])
+                btn_rows.append([{"text": "⬅️ Admin Menu", "callback_data": "adm:home"}])
+                await self.edit_msg(token, chat_id, msg_id, "\n".join(lines), reply_markup={"inline_keyboard": btn_rows})
+                return
+
+            if data.startswith("adm:qgrant:"):
+                ukey = data.split(":", 2)[2]
+                ok_g, msg_g, target_tid = self.cb["set_user_access"](ukey, "grant")
+                if ok_g and target_tid:
+                    await self.send_msg(token, target_tid, "✅ <b>Admin has restored your Bot Access!</b> Send /start to continue.")
+                await self.answer_cb(token, cb_id, msg_g, alert=True)
+                cq["data"] = "adm:access"
+                await self._on_callback(token, cq)
+                return
+
+            if data == "adm:access:manual":
+                self.user_states[tg_id] = {"action": "adm_user_access"}
+                await self.answer_cb(token, cb_id)
+                await self.send_msg(
+                    token,
+                    chat_id,
+                    "🛠️ <b>MANAGE USER ACCESS BY UID / USERNAME</b>\n\n"
+                    "Send one of these commands:\n"
+                    "• <code>grant 6123456789</code> — Unlock & restore access (resumes paused bots)\n"
+                    "• <code>vip 6123456789</code> — Grant VIP Force-Join Bypass (can use bot without channel)\n"
+                    "• <code>revoke 6123456789</code> — Lock user's bot access & pause their bots\n"
+                    "• <code>ban 6123456789</code> — Permanently ban user\n\n"
+                    "<i>Send /cancel to abort.</i>",
+                )
                 return
 
             if data == "adm:mkcoupon":
@@ -949,7 +1458,8 @@ class TelegramBotManager:
                 lines = [f"👥 <b>RECENT USERS ({len(users)} Total)</b>\n━━━━━━━━━━━━━━━━━━━━━━"]
                 for k, v in items:
                     tgu = f" | TG: <code>{v['tg_id']}</code>" if v.get("tg_id") else ""
-                    lines.append(f"• <code>{self._esc(k)}</code> — <b>{v.get('credits', 0)} Cr</b>{tgu}")
+                    st_tag = " 🚫" if v.get("banned") else (" 🔒" if v.get("access_revoked") else (" 💎" if v.get("vip_bypass") else ""))
+                    lines.append(f"• <code>{self._esc(k)}</code>{st_tag} — <b>{v.get('credits', 0)} Cr</b>{tgu}")
                 await self.edit_msg(
                     token,
                     chat_id,
@@ -970,7 +1480,10 @@ class TelegramBotManager:
                 if not logs:
                     txt = "📜 <b>LIVE ENGINE LOGS</b>\n\nNo logs yet."
                 else:
-                    body = "\n".join(f"<code>[{self._esc(l.get('time',''))}]</code> {self._esc(l.get('msg',''))[:90]}" for l in logs)
+                    body = "\n".join(
+                        f"<code>[{self._esc(l.get('time',''))}]</code> {self._esc(l.get('message') or l.get('msg') or '')[:90]}"
+                        for l in logs
+                    )
                     txt = f"📜 <b>LAST 20 ENGINE LOGS</b>\n━━━━━━━━━━━━━━━━━━━━━━\n{body}"
                 await self.edit_msg(
                     token,
@@ -1094,7 +1607,6 @@ class TelegramBotManager:
                     f"🔥 Bots are joining your guild & playing BR Ranked automatically!"
                 )
             else:
-                # Refund credits automatically if generation completely failed
                 self.cb["add_credits_flexible"](uname_key, total_cost)
                 done_txt = (
                     f"⚠️ <b>Account Generation Failed!</b>\n"
@@ -1114,7 +1626,7 @@ class TelegramBotManager:
         asyncio.create_task(_run_and_notify())
 
     async def _send_squads_list(self, token: str, chat_id: int, tg_id: int, uname_key: str, is_admin_all: bool = False, edit_mid: Optional[int] = None):
-        squads = self.cb["get_user_squads"](uname_key, is_admin_all or self._is_admin(tg_id) and is_admin_all)
+        squads = self.cb["get_user_squads"](uname_key, is_admin_all and self._is_admin(tg_id))
         title = "🛡️ <b>ALL LIVE SQUADS (ADMIN)</b>" if is_admin_all else "🛡️ <b>MY ACTIVE SQUADS</b>"
         if not squads:
             txt = f"{title}\n━━━━━━━━━━━━━━━━━━━━━━\nNo active squads found. Tap <b>🚀 Launch Guild</b> to start!"
@@ -1203,7 +1715,6 @@ class TelegramBotManager:
             await self.send_msg(token, chat_id, txt, reply_markup=kb)
 
     async def _broadcast_to_all(self, token: str, message_text: str) -> int:
-        # Also save as site-wide notice
         try:
             self.cb["create_notice"]("Admin Broadcast", message_text)
         except Exception:

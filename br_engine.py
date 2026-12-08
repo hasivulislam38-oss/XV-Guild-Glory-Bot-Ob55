@@ -336,8 +336,8 @@ def _gen_one_account(ver, ob, host):
     Uid, Pwd, Sig = _gen_reg(ver)
     AccessTok, OpenId = _gen_accs(Uid, Pwd, ver)
     sfx = ''.join(random.choices(string.ascii_lowercase + string.digits, k=4))
-    tag = GEN_NAME_PREFIX.strip().rstrip('_')
-    candidates = [f'{tag}_{sfx}', f'{tag}{sfx}', f'vai_{sfx}']
+    tag = GEN_NAME_PREFIX.strip().rstrip('_')[:7]
+    candidates = [f'{tag}_{sfx}'[:12], f'{tag}{sfx}'[:12], f'vai_{sfx}']
     reg_ok = False
     Nick = candidates[-1]
     for cand in candidates:
@@ -351,7 +351,7 @@ def _gen_one_account(ver, ob, host):
         except Exception:
             err_txt = '<no body>'
         print(f"  MajReg    => {Resp.status_code} | {err_txt} | rejected: '{cand}'")
-        if 'DIRTY_NAME' not in err_txt.upper():
+        if not any(w in err_txt.upper() for w in ('DIRTY', 'EXIST', 'INVALID', 'LENGTH', 'NAME')):
             break
     return (Uid, Pwd, Nick, reg_ok)
 

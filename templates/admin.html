@@ -358,6 +358,17 @@ button.adm-sm.danger{background:rgba(248,113,113,.1)!important;border-color:rgba
                     <label>Credits Cost per 1 Bot (Squad = 4x)</label>
                     <input id="tg-cost" type="number" min="1" max="100" value="1">
                 </div>
+                <div class="field">
+                    <label>When User Leaves Channel</label>
+                    <select id="tg-lock-leave" style="width:100%;height:42px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.12);color:#f8fafc;padding:0 12px;font-size:13px">
+                        <option value="true" selected>🔒 Revoke & Lock Access (Needs Admin Unlock)</option>
+                        <option value="false">⚠️ Block Until Re-Joined</option>
+                    </select>
+                </div>
+            </div>
+            <div class="field" style="margin-top:6px">
+                <label>Force-Join Channel(s) — Must Join to Use Bot (Make Bot Admin in Channel!)</label>
+                <textarea id="tg-channels" rows="2" placeholder="e.g. @r4advai_official   OR   -1001234567890 | https://t.me/+InviteLink | Official Channel" style="min-height:58px"></textarea>
             </div>
             <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:8px">
                 <button class="btn btn-gold" type="button" onclick="saveTgBot('save_and_connect')" id="tg-connect-btn"><i class="fa-solid fa-plug"></i> Save & Connect Bot</button>
@@ -594,6 +605,8 @@ async function loadTgStatus(){
             document.getElementById("tg-bonus").value = d.start_bonus ?? 4;
             document.getElementById("tg-cost").value = d.cost_per_bot ?? 1;
             document.getElementById("tg-support").value = d.support_username || "";
+            if(document.getElementById("tg-channels")) document.getElementById("tg-channels").value = d.force_channels_text || "";
+            if(document.getElementById("tg-lock-leave")) document.getElementById("tg-lock-leave").value = (d.lock_on_leave !== false) ? "true" : "false";
         }
     }catch(e){}
 }
@@ -606,9 +619,13 @@ async function saveTgBot(action){
     const bonusVal = parseInt(document.getElementById("tg-bonus").value || "4", 10);
     const costVal = parseInt(document.getElementById("tg-cost").value || "1", 10);
     const supVal = document.getElementById("tg-support").value.trim();
+    const chVal = (document.getElementById("tg-channels")?.value || "").trim();
+    const lockLeaveVal = (document.getElementById("tg-lock-leave")?.value || "true") === "true";
     const payload = {
         action,
         admin_ids: adminsVal,
+        force_channels: chVal,
+        lock_on_leave: lockLeaveVal,
         start_bonus: isNaN(bonusVal) ? 4 : bonusVal,
         cost_per_bot: isNaN(costVal) ? 1 : costVal,
         support_username: supVal
@@ -995,6 +1012,15 @@ async function admDeleteUser(username){
     }catch(e){ toast("Network error", "error"); }
 }
 
+async function admUserAccess(username, action){
+    try{
+        const r = await fetch("/api/admin/user/action", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({username, action})});
+        const d = await r.json();
+        toast(d.ok ? (d.message || "Updated " + username) : (d.error||"Failed"), d.ok ? "success" : "error");
+        loadUsers(); loadStats();
+    }catch(e){ toast("Network error", "error"); }
+}
+
 async function loadUsers(){
     try{
         const r = await fetch("/api/admin/users");
@@ -1003,11 +1029,24 @@ async function loadUsers(){
         if(!d.ok || !d.users || !d.users.length){ box.innerHTML = '<div class="empty"><i class="fa-solid fa-users"></i>No users yet</div>'; return; }
         box.innerHTML = d.users.map(u => {
             const tgTag = u.tg_id ? ` · <span style="color:#38bdf8"><i class="fa-brands fa-telegram"></i> UID: ${esc(u.tg_id)}${u.tg_username ? " (@"+esc(u.tg_username)+")" : ""}</span>` : "";
+            const stBadge = u.banned
+                ? ` <span style="color:#f87171;font-size:10px;font-weight:800;padding:2px 6px;border-radius:6px;background:rgba(248,113,113,.15)">BANNED</span>`
+                : (u.access_revoked
+                    ? ` <span style="color:#fbbf24;font-size:10px;font-weight:800;padding:2px 6px;border-radius:6px;background:rgba(251,191,36,.15)">LOCKED (LEFT CH)</span>`
+                    : (u.vip_bypass ? ` <span style="color:#38bdf8;font-size:10px;font-weight:800;padding:2px 6px;border-radius:6px;background:rgba(56,189,248,.15)">VIP</span>` : ""));
+            const accessBtn = (u.access_revoked || u.banned)
+                ? `<button class="adm-sm emerald" type="button" onclick="admUserAccess('${esc(u.username)}','grant')" title="Restore Bot Access"><i class="fa-solid fa-unlock"></i>Unlock</button>`
+                : `<button class="adm-sm" type="button" onclick="admUserAccess('${esc(u.username)}','revoke')" title="Revoke Bot Access"><i class="fa-solid fa-lock"></i>Lock</button>`;
+            const vipBtn = u.vip_bypass
+                ? `<button class="adm-sm" type="button" onclick="admUserAccess('${esc(u.username)}','unvip')" title="Remove VIP Bypass">UnVIP</button>`
+                : `<button class="adm-sm gold" type="button" onclick="admUserAccess('${esc(u.username)}','vip')" title="Grant VIP Force-Join Bypass">VIP</button>`;
             return `
             <div class="row" style="flex-wrap:wrap;gap:10px">
-                <div style="flex:1;min-width:150px"><div class="user-name">${esc(u.username)} <span style="color:#ecd084;font-family:JetBrains Mono,monospace;font-size:12px">(${u.credits} cr)</span></div>
+                <div style="flex:1;min-width:170px"><div class="user-name">${esc(u.username)} <span style="color:#ecd084;font-family:JetBrains Mono,monospace;font-size:12px">(${u.credits} cr)</span>${stBadge}</div>
                     <div class="user-meta">${(u.guilds||[]).length} squads launched${tgTag}</div></div>
                 <div class="adm-acts">
+                    ${accessBtn}
+                    ${vipBtn}
                     <button class="adm-sm gold" type="button" onclick="admQuickCredit('${esc(u.username)}',4)">+4</button>
                     <button class="adm-sm" type="button" onclick="admQuickCredit('${esc(u.username)}',-4)">-4</button>
                     <button class="adm-sm" type="button" onclick="admResetPw('${esc(u.username)}')"><i class="fa-solid fa-key"></i>PW</button>
