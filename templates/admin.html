@@ -318,7 +318,6 @@ button.adm-sm.danger{background:rgba(248,113,113,.1)!important;border-color:rgba
 
     <nav class="admin-nav" aria-label="Admin sections"><a class="active" href="#overview"><i class="fa-solid fa-chart-pie"></i>Overview</a><a href="#tg-bot-sec"><i class="fa-brands fa-telegram"></i>Telegram Bot</a><a href="#squads"><i class="fa-solid fa-server"></i>Live Squads</a><a href="#logs"><i class="fa-solid fa-terminal"></i>Live Logs</a><a href="#tools"><i class="fa-solid fa-wand-magic-sparkles"></i>Quick tools</a><a href="#engine"><i class="fa-solid fa-sliders"></i>Engine</a><a href="#coupons"><i class="fa-solid fa-ticket"></i>Coupons</a><a href="#users"><i class="fa-solid fa-users"></i>Users</a><a href="#history"><i class="fa-solid fa-clock-rotate-left"></i>History</a></nav>
 
-    <!-- Telegram Bot Live Configuration, Power Switch & Referral Control -->
     <div class="card section-card" id="tg-bot-sec" style="border-color:rgba(56,189,248,.28)">
         <div class="card-head" style="justify-content:space-between;flex-wrap:wrap;gap:10px">
             <div style="display:flex;align-items:center;gap:10px">
@@ -391,7 +390,6 @@ button.adm-sm.danger{background:rgba(248,113,113,.1)!important;border-color:rgba
             </div>
             <div id="tg-msg" class="msg"></div>
 
-            <!-- Telegram Broadcast from Web Admin -->
             <div style="margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.08)">
                 <div class="field" style="margin-bottom:8px">
                     <label><i class="fa-solid fa-paper-plane" style="color:#38bdf8;margin-right:5px"></i>Send Direct Broadcast to All Telegram Bot Users</label>
@@ -404,7 +402,6 @@ button.adm-sm.danger{background:rgba(248,113,113,.1)!important;border-color:rgba
         </div>
     </div>
 
-    <!-- Master Quick Controls -->
     <div class="adm-bulk-bar">
         <button class="adm-chip-btn gold" type="button" onclick="bulkAction('sync_guilds')"><i class="fa-solid fa-arrows-rotate"></i>Sync All Guilds</button>
         <button class="adm-chip-btn emerald" type="button" onclick="bulkAction('resume_all')"><i class="fa-solid fa-play"></i>Resume All Bots</button>
@@ -413,7 +410,6 @@ button.adm-sm.danger{background:rgba(248,113,113,.1)!important;border-color:rgba
         <button class="adm-chip-btn danger" type="button" onclick="bulkAction('clear_logs')"><i class="fa-solid fa-broom"></i>Clear Logs</button>
     </div>
 
-    <!-- Stats strip -->
     <div class="stat-strip" id="overview">
         <div class="stat-box"><div class="lbl">Total Users</div><div class="val" id="st-users">0</div></div>
         <div class="stat-box"><div class="lbl">Credits Remaining</div><div class="val" id="st-credits">0</div></div>

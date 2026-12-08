@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 r4advai GLORY — Standalone-Clean User Telegram Bot Engine (Pure aiohttp)
 Design Guarantees:
@@ -22,10 +21,10 @@ from urllib.parse import quote
 import aiohttp
 
 
-# Safety sanitizer: strip any accidental http(s) links except allowed t.me links in text if ever passed
 _RAW_HTTP_RE = re.compile(r"https?://(?!t\.me/)[^\s<>\"']+", re.IGNORECASE)
 
 
+# Isolated user-only Telegram bot controller
 class TelegramBotManager:
     def __init__(self, config_path: str, callbacks: Dict[str, Callable]):
         self.config_path = config_path
@@ -41,7 +40,6 @@ class TelegramBotManager:
         self.user_states: Dict[int, dict] = {}
         self.launch_drafts: Dict[int, dict] = {}
 
-    # ==================== CONFIG & CHANNEL PARSING ====================
     @staticmethod
     def _normalize_channels(raw: Any) -> List[dict]:
         out: List[dict] = []
@@ -79,7 +77,6 @@ class TelegramBotManager:
             if not cid.startswith("@") and not cid.lstrip("-").isdigit() and not cid.startswith("http"):
                 cid = "@" + cid
 
-            # Strictly allow ONLY t.me invite links so no external web link ever enters buttons
             if not inv or "t.me/" not in inv:
                 if cid.startswith("@"):
                     inv = f"https://t.me/{cid.lstrip('@')}"
@@ -230,7 +227,7 @@ class TelegramBotManager:
             "processed_updates": self.processed_updates,
         }
 
-    # ==================== LIFECYCLE (ISOLATED FROM WEB & FF ENGINE) ====================
+    # Start or stop Telegram polling independently of web and game workers
     async def start(self, custom_token: Optional[str] = None) -> Tuple[bool, str]:
         await self.stop()
         cfg = self.load_config()
@@ -246,7 +243,6 @@ class TelegramBotManager:
 
         await self._api_call(token, "deleteWebhook", {"drop_pending_updates": False})
 
-        # Pure User Commands — No admin or web links anywhere!
         await self._api_call(token, "setMyCommands", {
             "commands": [
                 {"command": "start", "description": "🏠 Main Menu & Claim Free Bonus"},
@@ -292,7 +288,6 @@ class TelegramBotManager:
             except Exception:
                 pass
 
-    # ==================== TELEGRAM HTTP CLIENT (NO WEB LINK LEAKS) ====================
     @staticmethod
     def _strip_external_urls(text: str) -> str:
         """Guarantees zero Railway/Render/Web/IP URLs ever get sent inside Telegram messages."""
@@ -391,7 +386,6 @@ class TelegramBotManager:
             await asyncio.sleep(0.04)
         return True, f"Broadcast delivered to {sent} Telegram user(s)!", sent
 
-    # ==================== POLLING LOOP ====================
     async def _poll_loop(self, token: str):
         while self.running:
             try:
@@ -439,7 +433,6 @@ class TelegramBotManager:
         except Exception as e:
             self._log(f"[TELEGRAM HANDLER ERR] {e}", "error")
 
-    # ==================== FORCE-JOIN & ACCESS REVOCATION ====================
     def _matches_configured_channel(self, chat_obj: dict, force_channels: List[dict]) -> Optional[dict]:
         cid_num = str(chat_obj.get("id") or "")
         uname = str(chat_obj.get("username") or "").lower()
@@ -517,6 +510,7 @@ class TelegramBotManager:
         )
         await self.send_msg(token, tg_id, lock_note, reply_markup=self._force_join_kb(cfg.get("force_channels", [])))
 
+    # Force-join channel membership verification
     async def _check_channel_membership(self, token: str, tg_id: int) -> Tuple[bool, List[dict]]:
         cfg = self.load_config()
         f_chans = cfg.get("force_channels", [])
@@ -554,7 +548,6 @@ class TelegramBotManager:
         rows.append([{"text": "✅ Joined! Verify Access", "callback_data": "fjoin:verify"}])
         return {"inline_keyboard": rows}
 
-    # ==================== REFERRAL SYSTEM (ANTI-CHEAT) ====================
     def _parse_referral_payload(self, text: str) -> Optional[int]:
         """Extracts inviter Telegram UID from `/start ref_12345678`."""
         if not text.startswith("/start"):
@@ -571,6 +564,7 @@ class TelegramBotManager:
             return int(arg)
         return None
 
+    # Credit inviter once after referred user passes channel verification
     async def _process_referral_reward_if_eligible(self, token: str, new_uname_key: str, from_user: dict):
         """
         Grants referral bonus to the inviter ONLY ONCE, and ONLY when:
@@ -598,7 +592,6 @@ class TelegramBotManager:
             self.cb["save_users"](users)
             return
 
-        # Find inviter account
         inviter_key = None
         for k, v in users.items():
             if int(v.get("tg_id") or 0) == int(inviter_tid):
@@ -625,7 +618,6 @@ class TelegramBotManager:
         friend_name = self._esc(from_user.get("first_name") or "A friend")
         self._log(f"[REFERRAL] {inviter_key} earned +{ref_bonus} credit(s) for inviting {new_uname_key}!", "info")
 
-        # Notify the inviter in Telegram!
         await self.send_msg(
             token,
             int(inviter_tid),
@@ -637,7 +629,6 @@ class TelegramBotManager:
             f"👥 <b>Total Referrals:</b> <b>{inv_u['referral_count']}</b>",
         )
 
-    # ==================== ACCESS GATE ====================
     def _is_vip_or_exempt(self, tg_id: int) -> bool:
         cfg = self.load_config()
         return int(tg_id) in cfg.get("admin_ids", [])
@@ -656,14 +647,12 @@ class TelegramBotManager:
         cfg = self.load_config()
         bonus_amt = int(cfg.get("start_bonus", 4))
 
-        # Exempt UID or VIP Bypass -> full access immediately
         if self._is_vip_or_exempt(tg_id) or u.get("vip_bypass"):
             just_claimed = self._grant_bonus_if_unclaimed(uname_key, bonus_amt)
             await self._process_referral_reward_if_eligible(token, uname_key, from_user)
             users = self.cb["load_users"]()
             return True, uname_key, users[uname_key], just_claimed, bonus_amt
 
-        # Hard Ban check
         if u.get("banned"):
             reason = u.get("ban_reason") or "Account suspended"
             if cb_id:
@@ -676,7 +665,6 @@ class TelegramBotManager:
                 )
             return False, uname_key, u, False, bonus_amt
 
-        # Force-Join live check
         f_chans = cfg.get("force_channels", [])
         if f_chans:
             all_ok, missing = await self._check_channel_membership(token, tg_id)
@@ -712,7 +700,6 @@ class TelegramBotManager:
                     await self.send_msg(token, chat_id, msg_txt, reply_markup=self._force_join_kb(missing))
                 return False, uname_key, u, False, bonus_amt
 
-        # User is currently inside all required channels — check if locked from earlier leave
         if u.get("access_revoked"):
             if cfg.get("lock_on_leave", True):
                 if cb_id:
@@ -743,7 +730,6 @@ class TelegramBotManager:
         users = self.cb["load_users"]()
         return True, uname_key, users[uname_key], just_claimed, bonus_amt
 
-    # ==================== USER STORAGE HELPERS ====================
     def _get_or_create_base_user(self, from_user: dict, pending_ref_tid: Optional[int] = None) -> Tuple[str, dict]:
         tg_id = int(from_user.get("id", 0))
         tg_uname = str(from_user.get("username") or "").strip()
@@ -790,7 +776,6 @@ class TelegramBotManager:
             if u.get("tg_name") != first_name:
                 u["tg_name"] = first_name
                 changed = True
-            # If user was pre-created before ever claiming bonus, allow storing referrer once
             if pending_ref_tid and int(pending_ref_tid) != tg_id and not u.get("bonus_claimed") and not u.get("pending_referrer_tid") and not u.get("referred_by"):
                 u["pending_referrer_tid"] = int(pending_ref_tid)
                 changed = True
@@ -822,7 +807,6 @@ class TelegramBotManager:
     def _esc(s: Any) -> str:
         return str(s or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
-    # ==================== POLISHED USER UI & KEYBOARDS ====================
     def _main_menu_kb(self, tg_id: int) -> dict:
         cfg = self.load_config()
         rows = [
@@ -935,7 +919,7 @@ class TelegramBotManager:
             f"2️⃣ Tap <b>Enter Clan ID & Launch</b> below!"
         )
 
-    # ==================== MESSAGE HANDLER ====================
+    # Incoming user message and command router
     async def _on_message(self, token: str, msg: dict):
         chat = msg.get("chat") or {}
         if chat.get("type") != "private":
@@ -1015,7 +999,6 @@ class TelegramBotManager:
                 await self._send_squads_list(token, chat_id, tg_id, uname_key)
                 return
 
-        # Conversational states
         state = self.user_states.get(tg_id)
         if state:
             act = state.get("action")
@@ -1045,7 +1028,7 @@ class TelegramBotManager:
             reply_markup=self._main_menu_kb(tg_id),
         )
 
-    # ==================== CALLBACK HANDLER ====================
+    # Inline button callback router
     async def _on_callback(self, token: str, cq: dict):
         cb_id = str(cq.get("id", ""))
         from_user = cq.get("from") or {}
@@ -1235,7 +1218,6 @@ class TelegramBotManager:
             await self.send_doc_bytes(token, chat_id, fname, content, caption=f"📄 <b>r4advai Squad Bots</b> (<code>#{self._esc(gid)}</code>)")
             return
 
-    # ==================== USER FEATURE PAGES (ZERO WEB LINKS) ====================
     async def _send_refer_page(self, token: str, chat_id: int, tg_id: int, u: dict, edit_mid: Optional[int] = None):
         cfg = self.load_config()
         if not cfg.get("referral_enabled", True):

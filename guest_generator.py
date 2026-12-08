@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 r4advai BR RANK GLORY — Non-Active & Fast Guest Account Generator
 Integrated from Guest Generator reference for r4advai Web System.
@@ -34,11 +33,11 @@ try:
 except Exception:
     pass
 
-# ==================== CONFIG ====================
 CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
 ACCOUNTS_FILE = os.path.join(CURRENT_DIR, "accounts.json")
 
 
+# Garena guest registration endpoints and client configuration
 class Config:
     ACCOUNTS_FILE = ACCOUNTS_FILE
     API_HEX_KEY = "2ee44819e9b4598845141067b281621874d0d5d7af9d8f7e00c1e54715b7d1e3"
@@ -73,7 +72,6 @@ class Config:
     NICK_PREFIX = "r4advai"
 
 
-# Regional IP pools for authentic MajorLogin registration
 REGIONAL_IPS = {
     "BD": ["103.145.210.140", "103.191.178.178", "103.191.179.228", "103.205.180.12", "103.108.144.50"],
     "IND": ["103.212.144.10", "49.36.128.45", "106.51.72.18", "117.211.89.20"],
@@ -428,6 +426,7 @@ def build_login_and_data_payloads(
     return enc_ml, enc_ld
 
 
+# Async HTTP client for Garena guest registration and token grant
 class GarenaClient:
     def __init__(self, session: Optional[requests.Session] = None):
         self.session = session or requests.Session()
@@ -724,7 +723,6 @@ def _save_account_record(data: Dict[str, Any], output_filename: Optional[str] = 
                         existing = content
             except Exception:
                 existing = []
-        # Deduplicate by uid
         for acc in existing:
             if str(acc.get("uid")) == str(data.get("uid")):
                 return
@@ -738,6 +736,7 @@ def _save_account_record(data: Dict[str, Any], output_filename: Optional[str] = 
             pass
 
 
+# Multi-region Free Fire guest account generator
 class AccountGenerator:
     @classmethod
     def create_one(
@@ -775,7 +774,6 @@ class AccountGenerator:
             try:
                 password = custom_password or generate_password()
 
-                # 1. Guest Registration
                 uid = api.register_account(password, gop_url, app_version, status_cb=callback)
                 if not uid:
                     if callback and api.last_error:
@@ -784,7 +782,6 @@ class AccountGenerator:
                         break
                     continue
 
-                # 2. Token Grant
                 tok = api.grant_token(uid, password, gop_url, app_version)
                 if not tok:
                     if callback and api.last_error:
@@ -806,7 +803,6 @@ class AccountGenerator:
                 _save_device_entry(uid, device_id, client_ip, dev_tuple=dev_tuple)
                 _save_device_entry(open_id, device_id, client_ip, dev_tuple=dev_tuple)
 
-                # 3. Payloads & MajorRegister
                 major_payload, login_payload = build_login_and_data_payloads(
                     access_token, open_id, platform, game_version, lang, region, client_ip, device_id=device_id, device_profile=dev_prof
                 )
@@ -819,7 +815,6 @@ class AccountGenerator:
                     continue
                 nick = mreg_nick
 
-                # 4. MajorLogin
                 res_json = None
                 for _login_att in range(3):
                     mp, lp = build_login_and_data_payloads(
@@ -844,7 +839,6 @@ class AccountGenerator:
                 if not jwt_token:
                     continue
 
-                # Region selection if server_url not yet returned
                 if not server_url_raw:
                     api.choose_region(region, jwt_token, login_url, release_v)
                     for _login_att2 in range(3):
@@ -903,7 +897,6 @@ class AccountGenerator:
                 info_addrs = "" if region.upper() == "IND" else "202.81.106.13:39801"
 
                 if active_mode:
-                    # In-Game Activation Handshake (GetLoginData)
                     try:
                         ld_data = api.get_login_data(login_payload, jwt_token, server_url_raw, release_v)
                         if ld_data:
@@ -925,7 +918,6 @@ class AccountGenerator:
                         level = 2
                         exp = 48
 
-                    # Newbie Choice Handshake
                     try:
                         api.choose_newbie_choice(access_token, jwt_token, login_url, release_v)
                     except Exception:

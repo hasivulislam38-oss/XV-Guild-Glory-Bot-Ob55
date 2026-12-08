@@ -1,3 +1,4 @@
+# Free Fire protocol message ID lookup table
 MESSAGE_ID_TO_NAME = {
     0: "INVALID_MESSAGE_ID",
     1: "UDP_HELLO",
