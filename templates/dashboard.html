@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>r4advai GLORY — Panel</title>
+<title>XV Guild Glory OB55 — Admin Dashboard</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
 <style>
@@ -694,39 +694,41 @@ button.dtl-btn.accent{background:rgba(226,192,109,.12)!important;border-color:rg
 <div class="topbar">
     <div class="tb-left">
         <div class="tb-logo"><img src="../assets/guild-emblem.png?v=3" alt=""></div>
-        <div class="tb-brand">r4advai<span> GLORY</span></div>
-        <div class="tb-pill pro-badge" aria-label="PRO badge"><i class="fa-solid fa-crown pro-mark" aria-hidden="true"></i><span>PRO</span></div>
+        <div class="tb-brand">XV<span> GUILD GLORY</span></div>
+        <div class="tb-pill pro-badge" aria-label="ADMIN badge"><i class="fa-solid fa-crown pro-mark" aria-hidden="true"></i><span>ADMIN</span></div>
     </div>
     <div class="tb-right">
-        <div class="tb-pill"><i class="fa-solid fa-coins"></i><span id="credits-value">0</span> credits</div>
-        <button class="tb-avatar" id="tb-avatar" onclick="toggleAvatarMenu()">U</button>
+        <a href="/index" class="tb-pill" style="text-decoration:none;cursor:pointer" title="Open Live Console"><i class="fa-solid fa-terminal"></i><span>Console</span></a>
+        <button class="tb-avatar" id="tb-avatar" onclick="toggleAvatarMenu()">A</button>
     </div>
 </div>
 
 <div class="avatar-menu" id="avatar-menu">
-    <div style="padding:8px 14px;font-size:10px;color:#555;text-transform:uppercase;letter-spacing:1px;font-weight:800" id="avatar-uname">@user</div>
-    <button onclick="switchTab('account', document.querySelector('[data-tab=&quot;account&quot;]')); closeAvatarMenu();"><i class="fa-solid fa-gear"></i>Account Settings</button>
+    <div style="padding:8px 14px;font-size:10px;color:#a0a58a;letter-spacing:.4px;font-weight:800;word-break:break-all" id="avatar-uname">admin</div>
+    <button onclick="location.href='/index'"><i class="fa-solid fa-terminal"></i>Live Indexer Console</button>
+    <button onclick="switchTab('engine', document.querySelector('[data-tab=&quot;engine&quot;]')); closeAvatarMenu();"><i class="fa-solid fa-sliders"></i>Engine & Bulk Controls</button>
+    <button onclick="switchTab('account', document.querySelector('[data-tab=&quot;account&quot;]')); closeAvatarMenu();"><i class="fa-solid fa-user-shield"></i>Admin Settings</button>
     <button class="danger" onclick="logout()"><i class="fa-solid fa-right-from-bracket"></i>Logout</button>
 </div>
 
 <div class="shell">
 
     <div class="tab-page active" id="page-home">
-        <div class="buy-banner" onclick="openBuyCredits()">
+        <div class="buy-banner" onclick="location.href='/index'" style="cursor:pointer">
             <div class="bb-left">
-                <div class="bb-ic"><i class="fa-brands fa-telegram"></i></div>
+                <div class="bb-ic"><i class="fa-solid fa-satellite-dish"></i></div>
                 <div>
-                    <div class="bb-title" id="tg-banner-title">Telegram Bot & Buy Credits</div>
-                    <div class="bb-sub" id="tg-banner-sub"><span><b>/start</b> +4 Free Bonus</span><span><b>1 Credit</b> = 1 Bot</span></div>
+                    <div class="bb-title">OB55 Admin Control Center • Unlimited Bots</div>
+                    <div class="bb-sub"><span><b id="adm-live-bots">0</b> Bots Online</span><span><b id="adm-live-matches">0</b> Live Matches</span><span><b id="adm-live-glory">0</b> Weekly Glory</span></div>
                 </div>
             </div>
-            <i class="fa-solid fa-arrow-up-right-from-square bb-arrow"></i>
+            <i class="fa-solid fa-terminal bb-arrow"></i>
         </div>
 
         <div class="card">
-            <div class="card-head"><div class="card-ic"><i class="fa-solid fa-bolt"></i></div><div class="card-title">Launch New Guild</div></div>
+            <div class="card-head"><div class="card-ic"><i class="fa-solid fa-bolt"></i></div><div class="card-title">Launch New Guild Squad</div></div>
             <div class="launch-steps" aria-label="Guild launch steps"><div class="launch-step current"><span>01</span><b>Guild details</b></div><i class="step-line"></i><div class="launch-step"><span>02</span><b>Bot setup</b></div><i class="step-line"></i><div class="launch-step"><span>03</span><b>Launch</b></div></div>
-            <div class="launch-caption"><i class="fa-solid fa-sparkles"></i><span>Choose your region, enter the clan ID, then set your bot count.</span></div>
+            <div class="launch-caption"><i class="fa-solid fa-sparkles"></i><span>Choose your region, enter the clan ID, then launch unlimited squads directly as Admin.</span></div>
 
             <div class="form-grid-3">
                 <div class="field"><label><i class="fa-solid fa-earth-asia"></i>Region</label>
@@ -754,18 +756,18 @@ button.dtl-btn.accent{background:rgba(226,192,109,.12)!important;border-color:rg
 
             <div class="launch-footer">
                 <div class="lf-note"><i class="fa-solid fa-shield-halved"></i><span>Isolated 4-bot squads run independently in parallel.</span></div>
-                <div class="lf-cost">Cost: <span id="g-cost">4 credits</span></div>
+                <div class="lf-cost">Access: <span id="g-cost">Unlimited Admin</span></div>
             </div>
 
             <button class="launch-btn" id="launch-btn" onclick="launchGroup()">
-                <i class="fa-solid fa-bolt"></i><span id="launch-text">Insufficient Credits</span>
+                <i class="fa-solid fa-bolt"></i><span id="launch-text">Launch Guild Squad</span>
             </button>
         </div>
 
         <div class="card">
             <div class="groups-head">
                 <div class="gh-l"><div class="card-ic"><i class="fa-solid fa-folder-open"></i></div>
-                    <div class="card-title">My Guilds</div>
+                    <div class="card-title">Active Guilds & Squads</div>
                     <span class="gh-badge" id="groups-count">0</span></div>
                 <div class="gh-r"><span id="last-updated">0s ago</span>
                     <button type="button" class="ref" onclick="manualRefresh()"><i class="fa-solid fa-rotate"></i>Refresh</button></div>
@@ -794,52 +796,92 @@ button.dtl-btn.accent{background:rgba(226,192,109,.12)!important;border-color:rg
         </div>
     </div>
 
-    <div class="tab-page" id="page-coupons">
+    <div class="tab-page" id="page-engine">
         <div class="card">
-            <div class="card-head"><div class="card-ic"><i class="fa-solid fa-ticket"></i></div>
-                <div class="card-title">Redeem Coupon</div></div>
-            <div class="field" style="margin-bottom:12px"><label>Coupon Code</label>
-                <input id="coupon-input" type="text" placeholder="r4advai-XXXXXXXX" style="text-transform:uppercase"></div>
-            <button class="launch-btn" onclick="redeemCoupon()" style="background:linear-gradient(90deg,#ca8a04,#eab308);color:#000">
-                <i class="fa-solid fa-check"></i> Redeem Code</button>
-            <div id="redeem-msg" class="msg"></div>
+            <div class="card-head"><div class="card-ic"><i class="fa-solid fa-bolt"></i></div>
+                <div class="card-title">Master Squad Controls</div></div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin-bottom:10px">
+                <button type="button" class="sq-mini-btn" style="height:42px;justify-content:center" onclick="adminBulkAction('sync_guilds')"><i class="fa-solid fa-arrows-rotate"></i><span>Sync All Guilds</span></button>
+                <button type="button" class="sq-mini-btn" style="height:42px;justify-content:center" onclick="adminBulkAction('resume_all')"><i class="fa-solid fa-play"></i><span>Resume All Bots</span></button>
+                <button type="button" class="sq-mini-btn" style="height:42px;justify-content:center" onclick="adminBulkAction('pause_all')"><i class="fa-solid fa-pause"></i><span>Pause All Bots</span></button>
+                <button type="button" class="sq-mini-btn" style="height:42px;justify-content:center" onclick="adminBulkAction('restart_all')"><i class="fa-solid fa-rotate"></i><span>Restart All Squads</span></button>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+                <button type="button" class="sq-mini-btn" style="height:42px;justify-content:center" onclick="location.href='/index'"><i class="fa-solid fa-terminal"></i><span>Open Live Console</span></button>
+                <button type="button" class="sq-mini-btn" style="height:42px;justify-content:center" onclick="adminBulkAction('clear_logs')"><i class="fa-solid fa-broom"></i><span>Clear Server Logs</span></button>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-head"><div class="card-ic"><i class="fa-solid fa-sliders"></i></div>
+                <div class="card-title">OB55 Engine Live Tuning</div></div>
+            <div class="form-grid-3" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr))">
+                <div class="field"><label>Max Parallel Matches (0=Unlimited)</label>
+                    <input id="eng-conc" type="number" min="0" max="100" value="0"></div>
+                <div class="field"><label>Match Idle Timeout (sec)</label>
+                    <input id="eng-idle" type="number" min="8" max="300" value="22"></div>
+                <div class="field"><label>Search Timeout (sec)</label>
+                    <input id="eng-search" type="number" min="15" max="180" value="45"></div>
+                <div class="field"><label>Token Cache TTL (sec)</label>
+                    <input id="eng-ttl" type="number" min="300" max="43200" value="21600"></div>
+            </div>
+            <button class="launch-btn" style="margin-top:14px" onclick="saveEngineSettings()">
+                <i class="fa-solid fa-check"></i> Apply Engine Settings Live
+            </button>
+            <div id="eng-msg" class="msg"></div>
+        </div>
+
+        <div class="card">
+            <div class="card-head"><div class="card-ic"><i class="fa-solid fa-user-plus"></i></div>
+                <div class="card-title">Add Existing Guest Bot Manually</div></div>
+            <div class="form-grid-3" style="grid-template-columns:1fr 1fr">
+                <div class="field"><label>Guest UID</label>
+                    <input id="man-uid" type="text" placeholder="Enter existing guest UID"></div>
+                <div class="field"><label>Guest Password</label>
+                    <input id="man-pwd" type="text" placeholder="Enter guest password"></div>
+            </div>
+            <button class="launch-btn" style="margin-top:14px" onclick="addManualBotAccount()">
+                <i class="fa-solid fa-plus"></i> Connect Bot Worker
+            </button>
         </div>
     </div>
 
     <div class="tab-page" id="page-history">
         <div class="card">
             <div class="card-head"><div class="card-ic"><i class="fa-solid fa-clock-rotate-left"></i></div>
-                <div class="card-title">Launch History</div></div>
+                <div class="card-title">Squad Launch History</div></div>
             <div id="history-list"><div class="empty-groups"><div class="box"><i class="fa-solid fa-clock-rotate-left"></i></div><div class="t1">No history yet</div></div></div>
         </div>
     </div>
 
     <div class="tab-page" id="page-account">
         <div class="card">
-            <div class="card-head"><div class="card-ic"><i class="fa-solid fa-user"></i></div>
-                <div class="card-title">Account</div></div>
+            <div class="card-head"><div class="card-ic"><i class="fa-solid fa-user-shield"></i></div>
+                <div class="card-title">Admin Profile</div></div>
             <div class="tx-row">
-                <div class="tx-ic in"><i class="fa-solid fa-user"></i></div>
-                <div class="tx-info"><div class="tx-title" id="acc-username">username</div><div class="tx-time">Logged in</div></div>
+                <div class="tx-ic in"><i class="fa-solid fa-envelope"></i></div>
+                <div class="tx-info"><div class="tx-title" id="acc-username">admin@example.com</div><div class="tx-time">Master Admin Account</div></div>
             </div>
             <div class="tx-row">
-                <div class="tx-ic out"><i class="fa-solid fa-coins"></i></div>
-                <div class="tx-info"><div class="tx-title">Credits Balance</div><div class="tx-time">1 credit = 1 bot</div></div>
-                <div class="tx-amt out" id="acc-credits">0</div>
+                <div class="tx-ic out"><i class="fa-solid fa-crown"></i></div>
+                <div class="tx-info"><div class="tx-title">Privilege Level</div><div class="tx-time">Single-Owner Private Dashboard</div></div>
+                <div class="tx-amt out">ADMIN</div>
             </div>
         </div>
 
         <div class="card">
             <div class="card-head"><div class="card-ic"><i class="fa-solid fa-lock"></i></div>
-                <div class="card-title">Change Password</div></div>
-            <div class="field" style="margin-bottom:12px"><label>Old Password</label>
-                <input id="pw-old" type="password" placeholder="Current password"></div>
-            <div class="field" style="margin-bottom:12px"><label>New Password</label>
-                <input id="pw-new" type="password" placeholder="New password (≥4)"></div>
+                <div class="card-title">Update Admin Email / Password</div></div>
+            <div class="field" style="margin-bottom:12px"><label>New Admin Email (optional)</label>
+                <input id="pw-email" type="email" placeholder="Leave blank to keep current email"></div>
+            <div class="field" style="margin-bottom:12px"><label>Current Password</label>
+                <input id="pw-old" type="password" placeholder="Current admin password"></div>
+            <div class="field" style="margin-bottom:12px"><label>New Password (optional)</label>
+                <input id="pw-new" type="password" placeholder="New password (≥4 chars, or leave blank)"></div>
             <div class="field" style="margin-bottom:14px"><label>Confirm New Password</label>
                 <input id="pw-confirm" type="password" placeholder="Repeat new password"></div>
             <button class="launch-btn" onclick="changePassword()" style="background:linear-gradient(90deg,#0f5132,#15803d)">
-                <i class="fa-solid fa-key"></i> Update Password</button>
+                <i class="fa-solid fa-key"></i> Save Admin Credentials</button>
             <div id="pw-msg" class="msg"></div>
         </div>
     </div>
@@ -847,10 +889,10 @@ button.dtl-btn.accent{background:rgba(226,192,109,.12)!important;border-color:rg
 </div>
 
 <nav class="nav">
-    <button class="nav-btn active" data-tab="home" onclick="switchTab('home',this)"><i class="fa-solid fa-house"></i>Home</button>
-    <button class="nav-btn" data-tab="coupons" onclick="switchTab('coupons',this)"><i class="fa-solid fa-ticket"></i>Coupons</button>
+    <button class="nav-btn active" data-tab="home" onclick="switchTab('home',this)"><i class="fa-solid fa-house"></i>Dashboard</button>
+    <button class="nav-btn" data-tab="engine" onclick="switchTab('engine',this)"><i class="fa-solid fa-sliders"></i>Engine</button>
     <button class="nav-btn" data-tab="history" onclick="switchTab('history',this)"><i class="fa-solid fa-clock-rotate-left"></i>History</button>
-    <button class="nav-btn" data-tab="account" onclick="switchTab('account',this)"><i class="fa-solid fa-user-gear"></i>Account</button>
+    <button class="nav-btn" data-tab="account" onclick="switchTab('account',this)"><i class="fa-solid fa-user-shield"></i>Admin</button>
 </nav>
 
 <div class="modal-bg" id="squad-modal">
@@ -859,16 +901,6 @@ button.dtl-btn.accent{background:rgba(226,192,109,.12)!important;border-color:rg
             <button class="modal-close" onclick="closeSquadModal()"><i class="fa-solid fa-xmark"></i></button></div>
         <div id="squad-body"></div>
         <div class="squad-download" id="squad-download" hidden><button class="squad-download-btn" type="button" onclick="downloadSquadInfo()"><i class="fa-solid fa-file-arrow-down"></i> Download Squad Info</button></div>
-    </div>
-</div>
-
-<div class="notice-modal-bg" id="notice-bg">
-    <div class="notice-modal">
-        <button class="notice-x" onclick="closeNotice()"><i class="fa-solid fa-xmark"></i></button>
-        <div class="notice-check"><i class="fa-solid fa-check"></i></div>
-        <div class="notice-title" id="notice-title">Important Update</div>
-        <div class="notice-msg" id="notice-msg"></div>
-        <button class="notice-btn" onclick="contactTelegram()">Chat Now</button>
     </div>
 </div>
 
@@ -966,6 +998,7 @@ function switchTab(name, btn){
     if(pg) pg.classList.add("active");
     if(name === "history") loadHistory();
     if(name === "account") loadMe();
+    if(name === "engine") loadEngineSettings();
 }
 
 async function loadMe(){
@@ -974,33 +1007,25 @@ async function loadMe(){
         const d = await r.json();
         if(!d.ok){ location.href = "/"; return; }
         me = d;
-        document.getElementById("credits-value").innerText = d.credits;
-        const initial = (d.username || "U")[0].toUpperCase();
+        const emailStr = d.email || d.username || "admin";
+        const initial = emailStr[0].toUpperCase();
         document.getElementById("tb-avatar").innerText = initial;
-        document.getElementById("acc-username").innerText = d.username;
-        document.getElementById("acc-credits").innerText = d.credits;
-        document.getElementById("avatar-uname").innerText = "@" + d.username;
+        document.getElementById("acc-username").innerText = emailStr;
+        document.getElementById("avatar-uname").innerText = emailStr;
         updateLaunchButton();
     }catch(e){ location.href = "/"; }
 }
 
 function updateLaunchButton(){
-    const count = parseInt(document.getElementById("g-count").value, 10) || 1;
-    const costPer = Number(_botPublicInfo.cost_per_bot || 1);
-    const totalCost = count * costPer;
-    document.getElementById("g-cost").innerText = totalCost + " credit" + (totalCost > 1 ? "s" : "");
+    const count = parseInt(document.getElementById("g-count").value, 10) || 4;
+    const costEl = document.getElementById("g-cost");
+    if(costEl) costEl.innerText = count + " Bot" + (count > 1 ? "s" : "") + " (Admin)";
     const btn = document.getElementById("launch-btn");
     const txt = document.getElementById("launch-text");
     if(btn.dataset.loading === "true") return;
-    if(me.credits >= totalCost){
-        btn.disabled = false;
-        btn.classList.remove("insufficient");
-        txt.innerText = "Launch Guild";
-    } else {
-        btn.disabled = true;
-        btn.classList.add("insufficient");
-        txt.innerText = "Insufficient Credits (Need " + totalCost + ", Have " + me.credits + ")";
-    }
+    btn.disabled = false;
+    btn.classList.remove("insufficient");
+    txt.innerText = "Launch Guild Squad";
 }
 
 let _loadingBots = false;
@@ -1054,14 +1079,13 @@ async function loadBots(){
         lastBotFetch = Date.now();
 
         const teams = (td.ok && td.teams) ? td.teams : [];
-        // Filter user's guilds (check both guild_id and clan_id)
-        const myGuildIds = new Set((me.guilds||[]).map(g => String(g.guild_id || g.clan_id || "")));
-        let myTeams = me.is_admin
-            ? teams
-            : teams.filter(t => myGuildIds.has(String(t.clan_id || t.group_id || t.guild_id || "")));
-        if (!me.is_admin && myTeams.length === 0 && myGuildIds.size === 0 && teams.length > 0) {
-            myTeams = teams;
-        }
+        let myTeams = teams;
+        const lbEl = document.getElementById("adm-live-bots");
+        const lmEl = document.getElementById("adm-live-matches");
+        const lgEl = document.getElementById("adm-live-glory");
+        if(lbEl) lbEl.innerText = Number(d.total_online || 0);
+        if(lmEl) lmEl.innerText = Number(d.total_active_matches || 0);
+        if(lgEl) lgEl.innerText = Number(d.total_glory || 0).toLocaleString();
         const seenClans = new Set();
         await Promise.all(myTeams.map(async team => {
             const clanId = String(team.clan_id || team.guild_id || "");
@@ -2006,7 +2030,6 @@ async function launchGroup(){
     const count = parseInt(document.getElementById("g-count").value, 10);
     const region = document.getElementById("g-region").value;
     if(!clan){ toast("Enter Clan ID", "error"); return; }
-    if(me.credits < count){ toast("Not enough credits", "error"); return; }
 
     const launchButton = document.getElementById("launch-btn");
     launchButton.dataset.loading = "true";
@@ -2016,7 +2039,7 @@ async function launchGroup(){
 
     document.getElementById("lm-region").innerText = region;
     document.getElementById("lm-clan").innerText = clan;
-    document.getElementById("lm-cost").innerText = count + " credit" + (count > 1 ? "s" : "");
+    document.getElementById("lm-cost").innerText = count + " Bot" + (count > 1 ? "s" : "");
     document.getElementById("lm-foot-btn").innerText = "Launching...";
     _renderLaunchProgress({step: 1, done: 0, total: count, stage_text: `Connecting to ${region} guest server...`}, count);
 
@@ -2044,9 +2067,7 @@ async function launchGroup(){
             closeLaunchModal();
             return;
         }
-        toast("Guild launching...", "success");
-        me.credits = d.credits_left;
-        document.getElementById("credits-value").innerText = d.credits_left;
+        toast("Guild squad launching...", "success");
         await loadMe();
 
         let finished = false;
@@ -2078,39 +2099,88 @@ async function launchGroup(){
     }
 }
 
-// Redeem
-async function redeemCoupon(){
-    const code = document.getElementById("coupon-input").value.trim().toUpperCase();
-    const msg = document.getElementById("redeem-msg");
-    msg.className = "msg";
-    if(!code){ toast("Enter code", "error"); return; }
+async function adminBulkAction(action){
     try{
-        const r = await fetch("/api/user/redeem", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({code})});
+        const r = await fetch("/api/admin/bulk", {
+            method:"POST", headers:{"Content-Type":"application/json"},
+            body: JSON.stringify({action})
+        });
         const d = await r.json();
         if(d.ok){
-            msg.className = "msg ok";
-            msg.innerText = "✅ +" + d.credits_added + " credits. Balance: " + d.new_balance;
-            me.credits = d.new_balance;
-            document.getElementById("credits-value").innerText = d.new_balance;
-            document.getElementById("acc-credits").innerText = d.new_balance;
-            document.getElementById("coupon-input").value = "";
-            updateLaunchButton();
-            toast("Redeemed!", "success");
+            toast("Executed: " + action.replace(/_/g, " "), "success");
+            loadBots();
         } else {
-            msg.className = "msg err";
-            msg.innerText = "❌ " + (d.error || "Invalid");
+            toast(d.error || "Action failed", "error");
         }
     }catch(e){ toast("Network error", "error"); }
 }
 
-// History
+async function loadEngineSettings(){
+    try{
+        const r = await fetch("/api/admin/settings");
+        const d = await r.json();
+        if(!d.ok) return;
+        document.getElementById("eng-conc").value = d.max_concurrent_matches ?? 0;
+        document.getElementById("eng-idle").value = d.match_idle_timeout ?? 22;
+        document.getElementById("eng-search").value = d.match_search_timeout ?? 45;
+        document.getElementById("eng-ttl").value = d.token_cache_ttl ?? 21600;
+    }catch(e){}
+}
+
+async function saveEngineSettings(){
+    const msg = document.getElementById("eng-msg");
+    msg.className = "msg";
+    const payload = {
+        max_concurrent_matches: parseInt(document.getElementById("eng-conc").value || "0", 10),
+        match_idle_timeout: parseFloat(document.getElementById("eng-idle").value || "22"),
+        match_search_timeout: parseFloat(document.getElementById("eng-search").value || "45"),
+        token_cache_ttl: parseInt(document.getElementById("eng-ttl").value || "21600", 10)
+    };
+    try{
+        const r = await fetch("/api/admin/settings", {
+            method:"POST", headers:{"Content-Type":"application/json"},
+            body: JSON.stringify(payload)
+        });
+        const d = await r.json();
+        if(d.ok){
+            msg.className = "msg ok";
+            msg.innerText = "Engine settings applied live!";
+            toast("Engine settings saved", "success");
+        } else {
+            msg.className = "msg err";
+            msg.innerText = d.error || "Failed";
+        }
+    }catch(e){ toast("Network error", "error"); }
+}
+
+async function addManualBotAccount(){
+    const uid = document.getElementById("man-uid").value.trim();
+    const password = document.getElementById("man-pwd").value.trim();
+    if(!uid || !password){ toast("Enter both UID and Password", "error"); return; }
+    try{
+        const r = await fetch("/api/account/add", {
+            method:"POST", headers:{"Content-Type":"application/json"},
+            body: JSON.stringify({uid, password})
+        });
+        const d = await r.json();
+        if(d.status === "ok" || d.ok){
+            document.getElementById("man-uid").value = "";
+            document.getElementById("man-pwd").value = "";
+            toast("Bot worker started!", "success");
+            loadBots();
+        } else {
+            toast(d.error || "Failed to add bot", "error");
+        }
+    }catch(e){ toast("Network error", "error"); }
+}
+
 async function loadHistory(){
     try{
         const r = await fetch("/api/user/history");
         const d = await r.json();
         const box = document.getElementById("history-list");
         if(!d.ok || !d.history || d.history.length === 0){
-            box.innerHTML = '<div class="empty-groups"><div class="box"><i class="fa-solid fa-clock-rotate-left"></i></div><div class="t1">No history yet</div><div class="t2">Your launched guilds appear here</div></div>';
+            box.innerHTML = '<div class="empty-groups"><div class="box"><i class="fa-solid fa-clock-rotate-left"></i></div><div class="t1">No history yet</div><div class="t2">Launched guild squads appear here</div></div>';
             return;
         }
         box.innerHTML = d.history.map(h => {
@@ -2127,34 +2197,39 @@ async function loadHistory(){
     }catch(e){}
 }
 
-// Password
 async function changePassword(){
+    const new_email = document.getElementById("pw-email").value.trim().toLowerCase();
     const o = document.getElementById("pw-old").value;
     const n = document.getElementById("pw-new").value;
     const c = document.getElementById("pw-confirm").value;
     const msg = document.getElementById("pw-msg");
     msg.className = "msg";
-    if(!o || !n || !c){ toast("Fill all fields", "error"); return; }
-    if(n !== c){ msg.className = "msg err"; msg.innerText = "❌ Passwords don't match"; return; }
-    if(n.length < 4){ msg.className = "msg err"; msg.innerText = "❌ New password ≥4 chars"; return; }
+    if(!o){ toast("Enter current password", "error"); return; }
+    if(!new_email && !n){ toast("Enter a new email or new password", "error"); return; }
+    if(n && n !== c){ msg.className = "msg err"; msg.innerText = "Passwords do not match"; return; }
+    if(n && n.length < 4){ msg.className = "msg err"; msg.innerText = "New password must be ≥4 chars"; return; }
     try{
-        const r = await fetch("/api/user/change_password", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({old_password:o, new_password:n})});
+        const r = await fetch("/api/user/change_password", {
+            method:"POST", headers:{"Content-Type":"application/json"},
+            body: JSON.stringify({old_password: o, new_password: n, new_email})
+        });
         const d = await r.json();
         if(d.ok){
             msg.className = "msg ok";
-            msg.innerText = "✅ Password updated!";
+            msg.innerText = "Admin credentials updated!";
+            document.getElementById("pw-email").value = "";
             document.getElementById("pw-old").value = "";
             document.getElementById("pw-new").value = "";
             document.getElementById("pw-confirm").value = "";
-            toast("Password updated", "success");
+            toast("Admin credentials updated", "success");
+            loadMe();
         } else {
             msg.className = "msg err";
-            msg.innerText = "❌ " + (d.error || "Failed");
+            msg.innerText = d.error || "Failed";
         }
     }catch(e){ toast("Network error", "error"); }
 }
 
-// Avatar menu
 function toggleAvatarMenu(){
     document.getElementById("avatar-menu").classList.toggle("active");
 }
@@ -2168,60 +2243,6 @@ document.addEventListener("click", e => {
         m.classList.remove("active");
     }
 });
-
-let _botPublicInfo = {bot_username: "", support_username: "", cost_per_bot: 1, start_bonus: 4};
-async function loadBotPublicInfo(){
-    try{
-        const r = await fetch("/api/bot_info");
-        const d = await r.json();
-        if(!d.ok) return;
-        _botPublicInfo = d;
-        const bt = document.getElementById("tg-banner-title");
-        const bs = document.getElementById("tg-banner-sub");
-        if(bt && d.bot_username){
-            bt.innerHTML = `Telegram Bot: @${esc(d.bot_username)}`;
-        }
-        if(bs){
-            bs.innerHTML = `<span><b>/start</b> +${d.start_bonus||4} Free Bonus</span><span><b>${d.cost_per_bot||1} Cr</b> = 1 Bot</span>`;
-        }
-        updateLaunchButton();
-    }catch(e){}
-}
-
-// Buy Credits / Open Telegram Bot
-function openBuyCredits(){
-    const target = _botPublicInfo.bot_username || _botPublicInfo.support_username || "r4advai";
-    window.open("https://t.me/" + target, "_blank");
-}
-
-// Notice system
-function contactTelegram(){
-    const target = _botPublicInfo.support_username || _botPublicInfo.bot_username || "r4advai";
-    window.open("https://t.me/" + target, "_blank");
-    closeNotice();
-}
-function closeNotice(){
-    const t = document.getElementById("notice-title").innerText;
-    dismissedNotices.add(t);
-    try{ localStorage.setItem("r4advai_notices", JSON.stringify([...dismissedNotices])); }catch(e){}
-    document.getElementById("notice-bg").classList.remove("active");
-}
-async function checkNotices(){
-    try{
-        const stored = localStorage.getItem("r4advai_notices");
-        if(stored){ dismissedNotices = new Set(JSON.parse(stored)); }
-    }catch(e){}
-    try{
-        const r = await fetch("/api/notices");
-        const d = await r.json();
-        if(!d.ok || !d.notices || d.notices.length === 0) return;
-        const n = d.notices.find(x => !dismissedNotices.has(x.title));
-        if(!n) return;
-        document.getElementById("notice-title").innerText = n.title;
-        document.getElementById("notice-msg").innerText = n.message;
-        document.getElementById("notice-bg").classList.add("active");
-    }catch(e){}
-}
 
 function manualRefresh(){ loadBots(); loadMe(); toast("Refreshed", "info"); }
 
@@ -2248,7 +2269,7 @@ window.addEventListener("scroll", () => { if(window.innerWidth <= 768) _touchScr
 setInterval(()=>{
     if(document.visibilityState !== "visible") return;
     if(Date.now() < _touchScrollUntil) return;
-    if(window.innerWidth <= 768 && document.querySelector(".modal-bg.active,.r4advai-pop-bg.active,.notice-modal-bg.active")) return;
+    if(window.innerWidth <= 768 && document.querySelector(".modal-bg.active,.r4advai-pop-bg.active")) return;
     const home = document.getElementById("page-home");
     if(home && !home.classList.contains("active")) return;
     loadBots();
@@ -2260,8 +2281,7 @@ document.addEventListener("visibilitychange", ()=>{
     if(document.visibilityState === "visible") loadBots();
 });
 
-loadBotPublicInfo();
-loadMe().then(()=>{ loadBots(); checkNotices(); });
+loadMe().then(()=>{ loadBots(); });
 </script>
 </body>
 </html>
