@@ -4,6 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="theme-color" content="#0c110f">
+<link rel="icon" type="image/png" href="/assets/guild-emblem.png?v=xv">
+<link rel="apple-touch-icon" href="/assets/guild-emblem.png?v=xv">
 <title>XV Guild Glory OB55 • Admin Dashboard</title>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
@@ -332,7 +334,7 @@ button{cursor:pointer}
 <header class="appbar">
   <div class="appbar-inner">
     <div class="ab-left">
-      <div class="ab-icon"><img src="/assets/guild-emblem.png" alt="XV"></div>
+      <div class="ab-icon"><img src="/assets/guild-emblem.png?v=xv" alt="XV"></div>
       <div>
         <div class="ab-title">XV Guild Glory</div>
         <div class="ab-sub"><span class="live-dot"></span><span id="last-sync-lbl">OB55 Live Sync</span></div>
@@ -775,7 +777,7 @@ function renderSquads(){
     return `<article class="squad-card">
       <div class="sq-head">
         <div class="sq-brand">
-          <div class="sq-emblem"><img src="/assets/guild-emblem.png" alt=""><span class="sq-lv">LV.${lv}</span></div>
+          <div class="sq-emblem"><img src="/assets/guild-emblem.png?v=xv" alt=""><span class="sq-lv">LV.${lv}</span></div>
           <div>
             <div class="sq-name">${esc(cName)}</div>
             <div class="sq-meta">ID ${esc(cid)} • ${esc(reg)} • Group #${esc(gid)}</div>
