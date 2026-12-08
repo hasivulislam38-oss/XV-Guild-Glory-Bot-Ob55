@@ -716,13 +716,13 @@ button.dtl-btn.accent{background:rgba(226,192,109,.12)!important;border-color:rg
     <div class="tab-page active" id="page-home">
         <div class="buy-banner" onclick="openBuyCredits()">
             <div class="bb-left">
-                <div class="bb-ic"><i class="fa-solid fa-cart-shopping"></i></div>
+                <div class="bb-ic"><i class="fa-brands fa-telegram"></i></div>
                 <div>
-                    <div class="bb-title">Buy Credits</div>
-                    <div class="bb-sub"><span><b>Basic</b> $1.00</span><span><b>Premium</b> $20.00</span></div>
+                    <div class="bb-title" id="tg-banner-title">Telegram Bot & Buy Credits</div>
+                    <div class="bb-sub" id="tg-banner-sub"><span><b>/start</b> +4 Free Bonus</span><span><b>1 Credit</b> = 1 Bot</span></div>
                 </div>
             </div>
-            <i class="fa-solid fa-chevron-down bb-arrow"></i>
+            <i class="fa-solid fa-arrow-up-right-from-square bb-arrow"></i>
         </div>
 
         <div class="card">
@@ -994,18 +994,20 @@ async function loadMe(){
 
 function updateLaunchButton(){
     const count = parseInt(document.getElementById("g-count").value, 10) || 1;
-    document.getElementById("g-cost").innerText = count + " credit" + (count > 1 ? "s" : "");
+    const costPer = Number(_botPublicInfo.cost_per_bot || 1);
+    const totalCost = count * costPer;
+    document.getElementById("g-cost").innerText = totalCost + " credit" + (totalCost > 1 ? "s" : "");
     const btn = document.getElementById("launch-btn");
     const txt = document.getElementById("launch-text");
     if(btn.dataset.loading === "true") return;
-    if(me.credits >= count){
+    if(me.credits >= totalCost){
         btn.disabled = false;
         btn.classList.remove("insufficient");
         txt.innerText = "Launch Guild";
     } else {
         btn.disabled = true;
         btn.classList.add("insufficient");
-        txt.innerText = "Insufficient Credits (Need " + count + ", Have " + me.credits + ")";
+        txt.innerText = "Insufficient Credits (Need " + totalCost + ", Have " + me.credits + ")";
     }
 }
 
@@ -2175,25 +2177,46 @@ document.addEventListener("click", e => {
     }
 });
 
-// Buy Credits → Telegram
+let _botPublicInfo = {bot_username: "", support_username: "", cost_per_bot: 1, start_bonus: 4};
+async function loadBotPublicInfo(){
+    try{
+        const r = await fetch("/api/bot_info");
+        const d = await r.json();
+        if(!d.ok) return;
+        _botPublicInfo = d;
+        const bt = document.getElementById("tg-banner-title");
+        const bs = document.getElementById("tg-banner-sub");
+        if(bt && d.bot_username){
+            bt.innerHTML = `Telegram Bot: @${esc(d.bot_username)}`;
+        }
+        if(bs){
+            bs.innerHTML = `<span><b>/start</b> +${d.start_bonus||4} Free Bonus</span><span><b>${d.cost_per_bot||1} Cr</b> = 1 Bot</span>`;
+        }
+        updateLaunchButton();
+    }catch(e){}
+}
+
+// Buy Credits / Open Telegram Bot
 function openBuyCredits(){
-    window.open("https://t.me/Itz_Jahid_X", "_blank");
+    const target = _botPublicInfo.bot_username || _botPublicInfo.support_username || "r4advai";
+    window.open("https://t.me/" + target, "_blank");
 }
 
 // Notice system
 function contactTelegram(){
-    window.open("https://t.me/Itz_Jahid_X", "_blank");
+    const target = _botPublicInfo.support_username || _botPublicInfo.bot_username || "r4advai";
+    window.open("https://t.me/" + target, "_blank");
     closeNotice();
 }
 function closeNotice(){
     const t = document.getElementById("notice-title").innerText;
     dismissedNotices.add(t);
-    try{ localStorage.setItem("shappno_notices", JSON.stringify([...dismissedNotices])); }catch(e){}
+    try{ localStorage.setItem("r4advai_notices", JSON.stringify([...dismissedNotices])); }catch(e){}
     document.getElementById("notice-bg").classList.remove("active");
 }
 async function checkNotices(){
     try{
-        const stored = localStorage.getItem("shappno_notices");
+        const stored = localStorage.getItem("r4advai_notices");
         if(stored){ dismissedNotices = new Set(JSON.parse(stored)); }
     }catch(e){}
     try{
@@ -2245,6 +2268,7 @@ document.addEventListener("visibilitychange", ()=>{
     if(document.visibilityState === "visible") loadBots();
 });
 
+loadBotPublicInfo();
 loadMe().then(()=>{ loadBots(); checkNotices(); });
 </script>
 </body>

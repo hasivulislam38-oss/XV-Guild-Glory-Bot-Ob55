@@ -1,2 +1,13 @@
 __pycache__/
 *.pyc
+tg_config.json
+users.json
+coupons.json
+notices.json
+token_cache.json
+devices.json
+glory.json
+clan_history.json
+accounts.json
+teams/
+

@@ -70,6 +70,7 @@ import reqClan_pb2
 import infoClan_pb2
 from message_ids import MESSAGE_ID_TO_NAME
 from guest_generator import AccountGenerator, build_login_and_data_payloads
+from tg_bot import TelegramBotManager
 
 # ==================== CONFIGURATION ====================
 CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -84,6 +85,7 @@ CLAN_HISTORY_FILE = os.path.join(CURRENT_DIR, "clan_history.json")
 USERS_FILE = os.path.join(CURRENT_DIR, "users.json")
 COUPONS_FILE = os.path.join(CURRENT_DIR, "coupons.json")
 NOTICES_FILE = os.path.join(CURRENT_DIR, "notices.json")
+TG_CONFIG_FILE = os.path.join(CURRENT_DIR, "tg_config.json")
 TEAMS_DIR = os.path.join(CURRENT_DIR, "teams")
 TEMPLATES_DIR = os.path.join(CURRENT_DIR, "templates")
 ASSETS_DIR = os.path.join(CURRENT_DIR, "assets")
@@ -2691,10 +2693,12 @@ async def api_register(request):
     users = load_users()
     if u in users:
         return aiohttp.web.json_response({"ok": False, "error": "Username already exists"})
+    bonus_cr = int((tg_bot_manager.load_config() if "tg_bot_manager" in globals() else {}).get("start_bonus", 4))
     users[u] = {
         "password": _hash_password(p),
         "is_admin": False,
-        "credits": 20,
+        "credits": bonus_cr,
+        "bonus_claimed": True,
         "guilds": [],
         "created": time.time(),
     }
@@ -2767,17 +2771,19 @@ async def api_start_guild(request):
         return aiohttp.web.json_response({"ok": False, "error": "Not logged in"})
     body = await request.json()
     guild_id = str(body.get("clan_id") or body.get("guild_id", "")).strip()
-    count = int(body.get("count", 4))
+    count = max(1, min(4, int(body.get("count", 4))))
     region = str(body.get("region", "BD")).upper()
     if not guild_id:
         return aiohttp.web.json_response({"ok": False, "error": "Guild / Clan ID is required"})
     if bot_state.creating:
         return aiohttp.web.json_response({"ok": False, "error": "Another squad launch is already in progress. Wait a moment and retry."})
+    cost_per = int(tg_bot_manager.load_config().get("cost_per_bot", 1))
+    total_cost = count * cost_per
     users = load_users()
     u = users.get(s["username"])
-    if not u or u.get("credits", 0) < count:
-        return aiohttp.web.json_response({"ok": False, "error": f"Insufficient credits (Need {count}, Have {u.get('credits', 0)})"})
-    u["credits"] -= count
+    if not u or u.get("credits", 0) < total_cost:
+        return aiohttp.web.json_response({"ok": False, "error": f"Insufficient credits (Need {total_cost}, Have {u.get('credits', 0) if u else 0})"})
+    u["credits"] -= total_cost
     u.setdefault("guilds", []).append({
         "guild_id": guild_id,
         "clan_id": guild_id,
@@ -3547,13 +3553,20 @@ async def api_admin_create_coupon(request):
     body = await request.json()
     credits = max(1, int(body.get("credits", 1)))
     count = max(1, min(20, int(body.get("count", 1))))
+    custom_code = str(body.get("custom_code") or "").strip()
     coupons = load_coupons()
     codes = []
     now_t = time.time()
-    for _ in range(count):
-        code = "r4advai-" + secrets.token_hex(4).upper()
-        coupons[code] = {"credits": credits, "created": now_t, "used_by": None}
-        codes.append(code)
+    if custom_code:
+        if any(k.upper() == custom_code.upper() for k in coupons):
+            return aiohttp.web.json_response({"ok": False, "error": "Coupon code already exists"})
+        coupons[custom_code] = {"credits": credits, "created": now_t, "used_by": None}
+        codes.append(custom_code)
+    else:
+        for _ in range(count):
+            code = "r4advai-" + secrets.token_hex(4).upper()
+            coupons[code] = {"credits": credits, "created": now_t, "used_by": None}
+            codes.append(code)
     save_coupons(coupons)
     return aiohttp.web.json_response({"ok": True, "code": codes[0], "codes": codes, "credits": credits, "count": len(codes)})
 
@@ -3572,7 +3585,14 @@ async def api_admin_users(request):
     if not s or not s.get("is_admin"):
         return aiohttp.web.json_response({"ok": False, "error": "Unauthorized"})
     out = [
-        {"username": k, "credits": v.get("credits", 0), "guilds": v.get("guilds", []), "created": v.get("created", 0)}
+        {
+            "username": k,
+            "credits": v.get("credits", 0),
+            "guilds": v.get("guilds", []),
+            "created": v.get("created", 0),
+            "tg_id": v.get("tg_id"),
+            "tg_username": v.get("tg_username"),
+        }
         for k, v in load_users().items()
     ]
     out.sort(key=lambda x: x.get("created", 0), reverse=True)
@@ -3584,14 +3604,12 @@ async def api_admin_add_credits(request):
     if not s or not s.get("is_admin"):
         return aiohttp.web.json_response({"ok": False, "error": "Unauthorized"})
     body = await request.json()
-    username = str(body.get("username", "")).strip().lower()
+    raw_target = str(body.get("username", "")).strip()
     amount = int(body.get("amount", 0))
-    users = load_users()
-    if username not in users:
-        return aiohttp.web.json_response({"ok": False, "error": "User not found"})
-    users[username]["credits"] = users[username].get("credits", 0) + amount
-    save_users(users)
-    return aiohttp.web.json_response({"ok": True, "new_balance": users[username]["credits"]})
+    ok_c, msg_or_bal = _tg_cb_add_credits_flexible(raw_target, amount, return_balance=True)
+    if not ok_c:
+        return aiohttp.web.json_response({"ok": False, "error": str(msg_or_bal)})
+    return aiohttp.web.json_response({"ok": True, "new_balance": msg_or_bal})
 
 
 async def api_admin_notices(request):
@@ -3663,15 +3681,18 @@ async def api_admin_coupon_delete(request):
         return aiohttp.web.json_response({"ok": False, "error": "Unauthorized"})
     body = await request.json()
     mode = str(body.get("mode") or "single").strip().lower()
-    code = str(body.get("code") or "").strip().upper()
+    raw_code = str(body.get("code") or "").strip()
     coupons = load_coupons()
     removed = 0
     if mode == "used":
         for k in [k for k, v in coupons.items() if v.get("used_by")]:
             del coupons[k]
             removed += 1
-    elif code and code in coupons:
-        del coupons[code]
+    elif raw_code:
+        matched_k = next((k for k in coupons if k.upper() == raw_code.upper()), None)
+        if not matched_k:
+            return aiohttp.web.json_response({"ok": False, "error": "Coupon not found"})
+        del coupons[matched_k]
         removed = 1
     else:
         return aiohttp.web.json_response({"ok": False, "error": "Coupon not found"})
@@ -3813,6 +3834,389 @@ async def api_admin_history(request):
     return aiohttp.web.json_response({"ok": True, "history": rows[:500]})
 
 
+# ==================== TELEGRAM BOT BRIDGE & ADMIN APIS ====================
+def _tg_cb_create_coupons(credits: int, count: int = 1, custom_code: str = "") -> list:
+    coupons = load_coupons()
+    codes = []
+    now_t = time.time()
+    custom_code = str(custom_code or "").strip()
+    if custom_code:
+        coupons[custom_code] = {"credits": credits, "created": now_t, "used_by": None}
+        codes.append(custom_code)
+    else:
+        for _ in range(count):
+            code = "r4advai-" + secrets.token_hex(4).upper()
+            coupons[code] = {"credits": credits, "created": now_t, "used_by": None}
+            codes.append(code)
+    save_coupons(coupons)
+    return codes
+
+
+def _tg_cb_redeem_code(uname_key: str, raw_code: str):
+    raw_code = str(raw_code or "").strip()
+    if not raw_code:
+        return False, "Please enter a valid coupon code."
+    coupons = load_coupons()
+    matched_code = next((k for k in coupons if k.upper() == raw_code.upper()), None)
+    if not matched_code or coupons[matched_code].get("used_by"):
+        return False, "Invalid or already used coupon code!"
+    credits = int(coupons[matched_code].get("credits", 0))
+    coupons[matched_code]["used_by"] = uname_key
+    coupons[matched_code]["used_at"] = time.time()
+    save_coupons(coupons)
+    users = load_users()
+    if uname_key not in users:
+        return False, "User profile not found."
+    users[uname_key]["credits"] = int(users[uname_key].get("credits", 0)) + credits
+    save_users(users)
+    new_bal = users[uname_key]["credits"]
+    bot_state.log(f"[COUPON] {uname_key} redeemed {matched_code} (+{credits} cr -> {new_bal})", "info")
+    return True, f"<b>+{credits} Credits</b> added! New Balance: <b>{new_bal} Credits</b>"
+
+
+def _tg_cb_add_credits_flexible(target_raw: str, amount: int, return_balance: bool = False):
+    t = str(target_raw or "").strip()
+    if not t:
+        return False, "Username or Telegram UID required"
+    users = load_users()
+    matched_key = None
+    low = t.lower()
+    if low in users:
+        matched_key = low
+    elif f"tg_{t}" in users:
+        matched_key = f"tg_{t}"
+    elif t.lstrip("-").isdigit():
+        tid = int(t)
+        for k, v in users.items():
+            if int(v.get("tg_id") or 0) == tid:
+                matched_key = k
+                break
+        if not matched_key:
+            # Pre-create account for Telegram UID so credits wait for them!
+            matched_key = f"tg_{tid}"
+            raw_pw = "r4-" + secrets.token_hex(3)
+            users[matched_key] = {
+                "password": _hash_password(raw_pw),
+                "web_plain_hint": raw_pw,
+                "is_admin": False,
+                "credits": 0,
+                "bonus_claimed": False,
+                "tg_id": tid,
+                "guilds": [],
+                "created": time.time(),
+            }
+    if not matched_key:
+        return False, f"User '{t}' not found"
+    users[matched_key]["credits"] = max(0, int(users[matched_key].get("credits", 0)) + int(amount))
+    save_users(users)
+    bal = users[matched_key]["credits"]
+    if return_balance:
+        return True, bal
+    return True, f"Updated {matched_key}: New Balance = {bal} Credits"
+
+
+def _tg_cb_start_guild_for_user(uname_key: str, clan_id: str, region: str, count: int, total_cost: int):
+    clan_id = str(clan_id or "").strip()
+    if not clan_id or not clan_id.isdigit():
+        return False, "Valid numeric Clan / Guild ID is required."
+    if bot_state.creating:
+        return False, "Another squad launch is currently in progress. Wait 15 seconds and retry."
+    users = load_users()
+    u = users.get(uname_key)
+    if not u:
+        return False, "User account not found."
+    have = int(u.get("credits", 0))
+    if have < total_cost:
+        return False, f"Insufficient credits (Need {total_cost}, Have {have})."
+    u["credits"] = have - total_cost
+    u.setdefault("guilds", []).append({
+        "guild_id": clan_id,
+        "clan_id": clan_id,
+        "count": count,
+        "region": region.upper(),
+        "at": time.time(),
+    })
+    save_users(users)
+    return True, u["credits"]
+
+
+def _tg_cb_get_admin_stats() -> dict:
+    users = load_users()
+    coupons = load_coupons()
+    accs = list(bot_state.accounts.values())
+    online_bots = sum(
+        1 for a in accs
+        if not a.get("is_paused")
+        and any(k in str(a.get("status", "")).upper() for k in ("ONLINE", "IN_MATCH", "SEARCHING", "IN_TEAM", "JOINING", "CONNECTING"))
+    )
+    active_matches = sum(int(a.get("active_matches", 0) or 0) for a in accs)
+    clan_hist = _load_clan_history()
+    live_weekly_glory = sum(int((ch.get("last_info") or {}).get("weekly_glory", 0) or 0) for ch in clan_hist.values())
+    return {
+        "total_users": len(users),
+        "total_credits": sum(int(u.get("credits", 0)) for u in users.values()),
+        "total_coupons": len(coupons),
+        "unused_coupons": sum(1 for c in coupons.values() if not c.get("used_by")),
+        "total_glory": live_weekly_glory or _load_glory(),
+        "total_matches": bot_state.total_matches,
+        "online_bots": online_bots,
+        "total_bots": len(accs),
+        "active_matches": active_matches,
+    }
+
+
+def _tg_cb_build_squad_summary(t: dict, hist: dict) -> dict:
+    cid = str(t.get("clan_id") or "")
+    gid = str(t.get("group_id") or cid or "default")
+    reg = str(t.get("region") or "BD").upper()
+    c_data = dict((_clan_info_cache.get(cid) or {}).get("data") or hist.get(cid, {}).get("last_info") or {})
+    ch_rec = hist.get(cid, {})
+    cur_t = int(c_data.get("total_glory", 0) or 0)
+    cur_w = int(c_data.get("weekly_glory", 0) or 0)
+    init_w = _resolve_weekly_baseline(ch_rec, cur_t, cur_w)
+    alive = 0
+    played_list = []
+    bots_out = []
+    for a in t.get("accounts", []):
+        auid = str(a.get("uid", ""))
+        gaid = str(a.get("account_id", "") or auid)
+        live = bot_state.get_account(auid) or bot_state.get_account(gaid)
+        st = str(live.get("status") or "CONNECTING").upper()
+        paused = bool(live.get("is_paused") or st == "PAUSED")
+        if not paused and any(k in st for k in ("ONLINE", "IN_MATCH", "SEARCHING", "IN_TEAM", "JOINING", "CONNECTING")):
+            alive += 1
+        played_list.append(int(live.get("matches_played", live.get("matches", 0)) or 0))
+        bots_out.append({
+            "uid": str(live.get("uid") or gaid),
+            "auth_uid": auid,
+            "nickname": live.get("nickname") or a.get("nickname") or f"r4advai_{auid[-4:]}",
+            "status": "PAUSED" if paused else st,
+            "paused": paused,
+        })
+    return {
+        "group_id": gid,
+        "clan_id": cid,
+        "clan_name": c_data.get("clan_name") or f"Guild {cid}",
+        "region": reg,
+        "alive_bots": alive,
+        "total_bots": len(bots_out),
+        "matches_played": max(played_list) if played_list else 0,
+        "weekly_glory": cur_w,
+        "weekly_gained": max(0, cur_w - init_w) if init_w > 0 else 0,
+        "bots": bots_out,
+    }
+
+
+def _tg_cb_get_user_squads(uname_key: str, is_admin_all: bool = False) -> list:
+    teams = load_all_team_files()
+    hist = _load_clan_history()
+    if not is_admin_all:
+        users = load_users()
+        u = users.get(uname_key, {})
+        my_cids = {str(g.get("clan_id") or g.get("guild_id") or "") for g in u.get("guilds", [])}
+        teams = [t for t in teams if str(t.get("clan_id") or "") in my_cids]
+    return [_tg_cb_build_squad_summary(t, hist) for t in teams]
+
+
+def _tg_cb_get_single_squad(uname_key: str, is_admin: bool, gid: str) -> Optional[dict]:
+    teams = load_all_team_files()
+    users = load_users()
+    my_cids = {str(g.get("clan_id") or g.get("guild_id") or "") for g in users.get(uname_key, {}).get("guilds", [])}
+    for t in teams:
+        tgid = str(t.get("group_id") or t.get("clan_id") or "")
+        tcid = str(t.get("clan_id") or "")
+        if tgid == str(gid):
+            if not is_admin and tcid not in my_cids:
+                return None
+            return _tg_cb_build_squad_summary(t, _load_clan_history())
+    return None
+
+
+async def _tg_cb_squad_action(uname_key: str, is_admin: bool, gid: str, action: str):
+    teams = load_all_team_files()
+    users = load_users()
+    my_cids = {str(g.get("clan_id") or g.get("guild_id") or "") for g in users.get(uname_key, {}).get("guilds", [])}
+    target = None
+    for t in teams:
+        tgid = str(t.get("group_id") or t.get("clan_id") or "")
+        if tgid == str(gid):
+            if not is_admin and str(t.get("clan_id") or "") not in my_cids:
+                return False, "Not authorized for this squad"
+            target = t
+            break
+    if not target:
+        return False, "Squad not found"
+
+    if action == "toggle_pause":
+        accs = target.get("accounts", [])
+        all_p = all(bot_state.is_paused(str(a.get("uid") or a.get("account_id") or "")) for a in accs) if accs else False
+        new_st = not all_p
+        for a in accs:
+            u_id = str(a.get("uid") or a.get("account_id") or "")
+            if u_id:
+                bot_state.toggle_pause(u_id, new_st)
+        return True, ("Squad Paused" if new_st else "Squad Resumed")
+
+    if action == "restart":
+        cnt = _restart_team_accounts(target)
+        return True, f"Restarted {cnt} bots"
+
+    if action == "delete":
+        path = os.path.join(TEAMS_DIR, f"group_{gid}.json")
+        _team_states.pop(gid, None)
+        try:
+            br_engine._team_states.pop(gid, None)
+        except Exception:
+            pass
+        for a in target.get("accounts", []):
+            u_id = str(a.get("uid", ""))
+            aid = str(a.get("account_id", ""))
+            for k in {u_id, aid, bot_state.auth_to_game_id.get(u_id), bot_state.game_to_auth_id.get(aid)}:
+                if not k:
+                    continue
+                try:
+                    br_engine.cancel_matches_for_uid(k)
+                except Exception:
+                    pass
+                if k in bot_state.account_workers:
+                    try:
+                        bot_state.account_workers[k].cancel()
+                    except Exception:
+                        pass
+                    bot_state.account_workers.pop(k, None)
+                bot_state.accounts.pop(k, None)
+        if os.path.exists(path):
+            try:
+                os.remove(path)
+            except Exception:
+                pass
+        _invalidate_teams_memo()
+        return True, "Squad deleted"
+    return False, "Unknown action"
+
+
+def _tg_cb_export_squad(uname_key: str, is_admin: bool, gid: str):
+    teams = load_all_team_files()
+    users = load_users()
+    my_cids = {str(g.get("clan_id") or g.get("guild_id") or "") for g in users.get(uname_key, {}).get("guilds", [])}
+    token_cache = _load_token_cache()
+    for t in teams:
+        tgid = str(t.get("group_id") or t.get("clan_id") or "")
+        tcid = str(t.get("clan_id") or "")
+        if tgid == str(gid):
+            if not is_admin and tcid not in my_cids:
+                return False, "", "Unauthorized"
+            lines = [f"r4advai GLORY — SQUAD CREDENTIALS (#{gid})", f"Guild ID: {tcid} | Region: {t.get('region','BD')}", ""]
+            for idx, a in enumerate(t.get("accounts", []), 1):
+                auid = str(a.get("uid", ""))
+                aid = str(a.get("account_id", "") or auid)
+                live = bot_state.get_account(auid) or bot_state.get_account(aid)
+                tok = live.get("token") or (token_cache.get(auid) or {}).get("token") or a.get("jwt_token") or ""
+                nick = live.get("nickname") or a.get("nickname") or f"r4advai_{auid[-4:]}"
+                lines += [
+                    f"--- Bot #{idx} ---",
+                    f"Nickname   : {nick}",
+                    f"Account ID : {aid}",
+                    f"Guest UID  : {auid}",
+                    f"Password   : {a.get('password', '')}",
+                    f"JWT Token  : {tok}",
+                    "",
+                ]
+            return True, f"r4advai-Squad-{gid}.txt", "\n".join(lines)
+    return False, "", "Squad not found"
+
+
+async def _tg_cb_bulk_action(action: str) -> str:
+    if action in ("pause_all", "resume_all"):
+        new_p = (action == "pause_all")
+        for u_id in list(bot_state.accounts.keys()):
+            bot_state.toggle_pause(u_id, new_p)
+        return f"{'Paused' if new_p else 'Resumed'} {len(bot_state.accounts)} bots!"
+    if action == "restart_all":
+        teams = load_all_team_files()
+        restarted = sum(_restart_team_accounts(t) for t in teams)
+        return f"Restarted {restarted} bots across {len(teams)} squads!"
+    return "Done"
+
+
+def _tg_cb_create_notice(title: str, message: str):
+    notices = load_notices()
+    notices.append({"id": secrets.token_hex(6), "title": title, "message": message, "active": True, "created": time.time()})
+    save_notices(notices)
+
+
+tg_bot_manager = TelegramBotManager(
+    config_path=TG_CONFIG_FILE,
+    callbacks={
+        "log": lambda m, lvl="info": bot_state.log(m, lvl),
+        "load_users": load_users,
+        "save_users": save_users,
+        "load_coupons": load_coupons,
+        "hash_password": _hash_password,
+        "create_coupons": _tg_cb_create_coupons,
+        "redeem_code": _tg_cb_redeem_code,
+        "add_credits_flexible": _tg_cb_add_credits_flexible,
+        "start_guild_for_user": _tg_cb_start_guild_for_user,
+        "create_squad_async": lambda reg, cid, cnt, owner: create_four_accounts(reg, cid, cnt, "r4advai", owner_username=owner),
+        "get_admin_stats": _tg_cb_get_admin_stats,
+        "get_user_squads": _tg_cb_get_user_squads,
+        "get_single_squad": _tg_cb_get_single_squad,
+        "squad_action": _tg_cb_squad_action,
+        "export_squad": _tg_cb_export_squad,
+        "bulk_action": _tg_cb_bulk_action,
+        "get_logs": lambda n=20: list(bot_state.logs[-n:]),
+        "create_notice": _tg_cb_create_notice,
+    },
+)
+
+
+async def api_public_bot_info(request):
+    st = tg_bot_manager.get_public_status()
+    bi = st.get("bot_info") or {}
+    return aiohttp.web.json_response({
+        "ok": True,
+        "running": st["running"],
+        "bot_username": bi.get("username") or "",
+        "bot_name": bi.get("first_name") or "",
+        "support_username": st.get("support_username") or "",
+        "start_bonus": st.get("start_bonus", 4),
+        "cost_per_bot": st.get("cost_per_bot", 1),
+    })
+
+
+async def api_admin_tg_status(request):
+    s = _current_user(request)
+    if not s or not s.get("is_admin"):
+        return aiohttp.web.json_response({"ok": False, "error": "Unauthorized"})
+    return aiohttp.web.json_response({"ok": True, **tg_bot_manager.get_public_status()})
+
+
+async def api_admin_tg_save(request):
+    s = _current_user(request)
+    if not s or not s.get("is_admin"):
+        return aiohttp.web.json_response({"ok": False, "error": "Unauthorized"})
+    body = await request.json()
+    action = str(body.get("action") or "save_and_connect").strip().lower()
+    cfg = tg_bot_manager.save_config(body)
+
+    if action == "stop":
+        await tg_bot_manager.stop()
+        return aiohttp.web.json_response({"ok": True, "message": "Telegram Bot stopped.", **tg_bot_manager.get_public_status()})
+
+    if action in ("save_and_connect", "connect", "restart"):
+        if not cfg.get("bot_token"):
+            return aiohttp.web.json_response({"ok": False, "error": "Please enter a valid Telegram Bot Token from @BotFather."})
+        ok_start, msg_start = await tg_bot_manager.start(cfg["bot_token"])
+        return aiohttp.web.json_response({
+            "ok": ok_start,
+            "message": msg_start if ok_start else None,
+            "error": None if ok_start else msg_start,
+            **tg_bot_manager.get_public_status(),
+        })
+
+    return aiohttp.web.json_response({"ok": True, "message": "Settings saved.", **tg_bot_manager.get_public_status()})
+
+
 # ==================== WEB APPLICATION INITIALIZATION ====================
 def create_web_app() -> aiohttp.web.Application:
     app = aiohttp.web.Application()
@@ -3861,6 +4265,7 @@ def create_web_app() -> aiohttp.web.Application:
     app.router.add_get("/api/user/squad_info", api_squad_info)
     app.router.add_get("/api/user/history", api_history)
     app.router.add_get("/api/notices", api_notices)
+    app.router.add_get("/api/bot_info", api_public_bot_info)
 
     # Admin APIs
     app.router.add_post("/api/admin/login", api_admin_login)
@@ -3880,14 +4285,16 @@ def create_web_app() -> aiohttp.web.Application:
     app.router.add_post("/api/admin/settings", api_admin_settings)
     app.router.add_post("/api/admin/bulk", api_admin_bulk_action)
     app.router.add_get("/api/admin/logs", api_admin_logs)
+    app.router.add_get("/api/admin/tg/status", api_admin_tg_status)
+    app.router.add_post("/api/admin/tg/save", api_admin_tg_save)
 
     return app
 
 
 async def main():
     print_colored("========================================================", Colors.MAGENTA)
-    print_colored("          J X E   B R   R A N K   G L O R Y             ", Colors.MAGENTA)
-    print_colored("        Modern Web System - Free Fire Automation        ", Colors.CYAN)
+    print_colored("        r 4 a d v a i   B R   R A N K   G L O R Y       ", Colors.MAGENTA)
+    print_colored("     Web Dashboard + Telegram Bot Automation System     ", Colors.CYAN)
     print_colored("========================================================", Colors.MAGENTA)
 
     app = create_web_app()
@@ -3901,6 +4308,15 @@ async def main():
     print_info(f"Guild Dashboard  : http://localhost:{WEB_PORT}/dashboard")
     print_info(f"Live Console     : http://localhost:{WEB_PORT}/index")
     print_info(f"Admin Panel      : http://localhost:{WEB_PORT}/admin-panel")
+
+    # Auto-connect Telegram Bot if token is configured
+    tg_cfg = tg_bot_manager.load_config()
+    if tg_cfg.get("bot_token") and tg_cfg.get("auto_start", True):
+        ok_tg, msg_tg = await tg_bot_manager.start(tg_cfg["bot_token"])
+        if ok_tg:
+            print_success(f"Telegram Bot Online -> {msg_tg}")
+        else:
+            print_warning(f"Telegram Bot auto-start warning: {msg_tg}")
 
     # Autoload active squad files
     existing_teams = load_all_team_files()
