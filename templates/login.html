@@ -2,208 +2,303 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>XV Guild Glory OB55 — Admin Access</title>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=Orbitron:wght@700;900&display=swap" rel="stylesheet">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#0f1512">
+<title>XV Guild Glory OB55 • Admin Access</title>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
 <style>
-*{box-sizing:border-box;margin:0;padding:0;font-family:Inter,sans-serif}
-html,body{min-height:100%;color:#fffbf4}
+:root{
+  --md-bg:#0c110f;
+  --md-surface:#141c18;
+  --md-surface-2:#1b2621;
+  --md-surface-3:#223029;
+  --md-outline:rgba(166,218,191,.16);
+  --md-outline-focus:#6ee7b7;
+  --md-primary:#6ee7b7;
+  --md-on-primary:#052e1e;
+  --md-primary-container:#113d2d;
+  --md-on-primary-container:#a7f3d0;
+  --md-secondary:#c2e7d9;
+  --md-text:#e7f2ec;
+  --md-subtext:#9ab0a5;
+  --md-error:#fca5a5;
+}
+*{box-sizing:border-box;margin:0;padding:0;font-family:'Plus Jakarta Sans',system-ui,-apple-system,sans-serif;-webkit-tap-highlight-color:transparent}
+html,body{min-height:100%;background:var(--md-bg);color:var(--md-text)}
 body{
+  min-height:100svh;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:max(20px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom));
   background:
-    radial-gradient(ellipse at 18% 10%,rgba(154,150,131,.34),transparent 42%),
-    radial-gradient(ellipse at 84% 82%,rgba(216,207,188,.16),transparent 35%),
-    radial-gradient(ellipse at 68% 8%,rgba(192,198,166,.12),transparent 28%),
-    linear-gradient(145deg,#171811,#292a22 52%,#171811);
-  background-size:150% 150%;
-  animation:loginGlow 18s ease-in-out infinite alternate;
-  min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;
+    radial-gradient(circle at 15% 10%,rgba(110,231,183,.11),transparent 42%),
+    radial-gradient(circle at 85% 90%,rgba(56,189,248,.08),transparent 40%),
+    var(--md-bg);
 }
-body:before{
-  content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
-  background:radial-gradient(ellipse at 50% 48%,rgba(216,207,188,.08),transparent 55%);
-  animation:loginHalo 8s ease-in-out infinite alternate;
+.phone-frame{
+  width:100%;max-width:420px;
+  background:var(--md-surface);
+  border:1px solid var(--md-outline);
+  border-radius:32px;
+  padding:28px 24px 26px;
+  box-shadow:0 24px 64px rgba(0,0,0,.55);
+  animation:sheetUp .38s cubic-bezier(.2,0,0,1) both;
 }
-.card{
-  width:100%;max-width:430px;padding:38px 34px;border-radius:24px;
-  background:linear-gradient(145deg,#24241e 0%,#171811 54%,#11120d 100%);
-  border:1px solid rgba(216,207,188,.3);
-  box-shadow:0 32px 90px rgba(0,0,0,.58),inset 0 1px rgba(255,251,244,.11),0 0 34px rgba(216,207,188,.045);
-  backdrop-filter:blur(24px);
-  animation:loginIn .55s cubic-bezier(.2,.8,.2,1) both;
+@keyframes sheetUp{from{opacity:0;transform:translateY(22px) scale(.98)}to{opacity:1;transform:none}}
+
+.status-strip{
+  display:flex;align-items:center;justify-content:space-between;
+  font-size:11px;font-weight:700;color:var(--md-subtext);
+  margin-bottom:22px;padding:0 4px;
 }
-.logo-row{display:flex;align-items:center;gap:13px;margin-bottom:22px}
-.logo-box{
-  width:52px;height:52px;flex:0 0 52px;border-radius:14px;overflow:hidden;
-  background:#11120d;border:1px solid rgba(255,251,244,.42);
-  box-shadow:0 0 25px rgba(216,207,188,.2);
+.status-strip .chip-os{
+  display:inline-flex;align-items:center;gap:6px;
+  padding:4px 10px;border-radius:999px;
+  background:var(--md-primary-container);color:var(--md-on-primary-container);
+  font-size:10.5px;font-weight:700;letter-spacing:.3px;
 }
-.logo-box img{display:block;width:100%;height:100%;object-fit:cover;object-position:center 48%;transform:scale(1.06)}
-.brand-name{font-family:Orbitron,sans-serif;font-size:19px;font-weight:900;letter-spacing:1.6px;color:#fffbf4}
-.brand-sub{color:#c4c0b3;font-size:10px;letter-spacing:1.8px;text-transform:uppercase;font-weight:700;margin-top:3px}
-.mode-banner{
-  display:flex;align-items:center;gap:10px;padding:11px 14px;border-radius:12px;margin-bottom:18px;
-  background:rgba(216,207,188,.07);border:1px solid rgba(216,207,188,.2);
-  font-size:12px;line-height:1.45;color:#e7e1d5;
+.status-strip .chip-os i{font-size:11px}
+
+.app-hero{display:flex;flex-direction:column;align-items:center;text-align:center;margin-bottom:22px}
+.app-icon{
+  width:72px;height:72px;border-radius:22px;overflow:hidden;
+  background:var(--md-surface-2);
+  border:2px solid rgba(110,231,183,.32);
+  box-shadow:0 12px 30px rgba(16,185,129,.18);
+  margin-bottom:14px;
 }
-.mode-banner i{color:#e2c06d;font-size:15px;flex-shrink:0}
-.field{position:relative;margin-bottom:12px}
-.field i{position:absolute;left:16px;top:50%;transform:translateY(-50%);color:#c4c0b3;font-size:14px}
-.field input{
-  width:100%;padding:14px 16px 14px 42px;border-radius:11px;
-  border:1px solid rgba(216,207,188,.32);background:rgba(17,18,13,.78);
-  color:#fffbf4;font-size:14px;outline:none;transition:.2s;
+.app-icon img{width:100%;height:100%;object-fit:cover;display:block}
+.app-title{font-size:22px;font-weight:800;letter-spacing:-.3px;color:var(--md-text)}
+.app-subtitle{font-size:13px;color:var(--md-subtext);margin-top:4px;font-weight:500}
+
+.info-banner{
+  display:flex;align-items:flex-start;gap:12px;
+  background:var(--md-surface-2);
+  border:1px solid var(--md-outline);
+  border-radius:20px;padding:14px 16px;margin-bottom:20px;
 }
-.field input::placeholder{color:#8e8d82}
-.field input:focus{border-color:#fffbf4;box-shadow:0 0 0 3px rgba(216,207,188,.2),0 0 18px rgba(216,207,188,.1)}
+.info-banner .ic{
+  width:36px;height:36px;border-radius:12px;flex-shrink:0;
+  background:var(--md-primary-container);color:var(--md-primary);
+  display:grid;place-items:center;font-size:15px;
+}
+.info-banner .txt{font-size:12.5px;line-height:1.48;color:var(--md-secondary)}
+.info-banner .txt b{color:#fff;font-weight:700}
+
+.md-field{margin-bottom:14px}
+.md-field label{
+  display:block;font-size:12px;font-weight:700;color:var(--md-subtext);
+  margin:0 0 6px 6px;letter-spacing:.2px;
+}
+.md-input-wrap{
+  position:relative;display:flex;align-items:center;
+  background:var(--md-surface-2);
+  border:1.5px solid var(--md-outline);
+  border-radius:18px;transition:.2s cubic-bezier(.2,0,0,1);
+}
+.md-input-wrap:focus-within{
+  border-color:var(--md-outline-focus);
+  background:var(--md-surface-3);
+  box-shadow:0 0 0 4px rgba(110,231,183,.12);
+}
+.md-input-wrap i.lead{
+  padding-left:16px;color:var(--md-subtext);font-size:15px;width:36px;
+}
+.md-input-wrap input{
+  flex:1;width:100%;height:52px;padding:0 16px 0 8px;
+  background:transparent;border:0;outline:none;
+  color:var(--md-text);font-size:15px;font-weight:500;
+}
+.md-input-wrap input::placeholder{color:#687d73}
+.pw-eye{
+  background:transparent;border:0;color:var(--md-subtext);
+  width:44px;height:44px;border-radius:50%;cursor:pointer;
+  display:grid;place-items:center;margin-right:4px;font-size:14px;
+}
+.pw-eye:active{background:rgba(255,255,255,.06)}
+
 #confirm-field{display:none}
-.err{min-height:16px;text-align:center;margin-top:8px;color:#f87171;font-size:12px;font-weight:700}
-.btn{
-  width:100%;min-height:50px;margin-top:10px;border:1px solid rgba(255,251,244,.86);border-radius:12px;
-  cursor:pointer;font-size:13px;font-weight:900;letter-spacing:1.5px;text-transform:uppercase;
-  background:linear-gradient(135deg,#fffbf4 0%,#d8cfbc 58%,#c3b99f 100%);color:#171811;
-  box-shadow:0 10px 26px rgba(216,207,188,.2),inset 0 1px rgba(255,255,255,.9);
-  transition:.22s ease;
+.err-box{
+  display:none;align-items:center;gap:8px;
+  padding:11px 14px;border-radius:14px;margin-bottom:12px;
+  background:rgba(239,68,68,.14);border:1px solid rgba(248,113,113,.3);
+  color:var(--md-error);font-size:12.5px;font-weight:600;
 }
-.btn:hover:not(:disabled){
-  background:linear-gradient(135deg,#fff 0%,#e6dfd0 58%,#d8cfbc 100%);
-  box-shadow:0 13px 32px rgba(216,207,188,.3),inset 0 1px rgba(255,255,255,.95);
-  transform:translateY(-2px);
+.err-box.show{display:flex}
+
+.md-btn{
+  width:100%;height:54px;border:0;border-radius:999px;cursor:pointer;
+  background:var(--md-primary);color:var(--md-on-primary);
+  font-size:15px;font-weight:800;letter-spacing:.2px;
+  display:flex;align-items:center;justify-content:center;gap:9px;
+  box-shadow:0 10px 26px rgba(110,231,183,.24);
+  transition:transform .16s ease,box-shadow .2s ease,opacity .2s ease;
+  margin-top:6px;
 }
-.btn:disabled{opacity:.6;cursor:not-allowed}
-.btn i{margin-right:7px}
-.foot{
-  margin-top:22px;padding-top:16px;border-top:1px solid rgba(255,251,244,.16);
-  text-align:center;color:#c4c0b3;font-size:10px;letter-spacing:1.8px;text-transform:uppercase;font-weight:600;
+.md-btn:hover:not(:disabled){box-shadow:0 14px 32px rgba(110,231,183,.34);transform:translateY(-1px)}
+.md-btn:active:not(:disabled){transform:scale(.98)}
+.md-btn:disabled{opacity:.55;cursor:not-allowed}
+
+.foot-pill{
+  margin-top:22px;text-align:center;
+  font-size:11px;font-weight:600;color:var(--md-subtext);
+  display:flex;align-items:center;justify-content:center;gap:6px;
 }
-@keyframes loginIn{from{opacity:0;transform:translateY(14px) scale(.985)}to{opacity:1;transform:none}}
-@keyframes loginGlow{from{background-position:0% 0%}to{background-position:100% 100%}}
-@keyframes loginHalo{from{opacity:.45;transform:scale(.96)}to{opacity:1;transform:scale(1.04)}}
-@media(max-width:600px){
-  body{min-height:100svh;padding:max(18px,env(safe-area-inset-top)) 16px max(18px,env(safe-area-inset-bottom))}
-  .card{width:min(100%,430px);padding:28px 22px;border-radius:22px}
-  .field input{min-height:48px;font-size:16px}
-  .btn{min-height:52px}
-}
+.foot-pill span.dot{width:6px;height:6px;border-radius:50%;background:var(--md-primary);display:inline-block}
 </style>
 </head>
 <body>
-<div class="card">
-    <div class="logo-row">
-        <div class="logo-box"><img src="/assets/guild-emblem.png" alt=""></div>
-        <div>
-            <div class="brand-name">XV GUILD GLORY</div>
-            <div class="brand-sub" id="brand-sub">Admin Control Dashboard</div>
-        </div>
+
+<main class="phone-frame">
+  <div class="status-strip">
+    <span>OB55 ENGINE</span>
+    <span class="chip-os"><i class="fa-brands fa-android"></i> ADMIN OS</span>
+  </div>
+
+  <div class="app-hero">
+    <div class="app-icon"><img src="/assets/guild-emblem.png" alt="XV"></div>
+    <h1 class="app-title">XV Guild Glory</h1>
+    <p class="app-subtitle" id="brand-sub">Checking security state…</p>
+  </div>
+
+  <div class="info-banner">
+    <div class="ic"><i class="fa-solid fa-shield-halved" id="banner-icon"></i></div>
+    <div class="txt" id="banner-text">Connecting to private OB55 Admin server…</div>
+  </div>
+
+  <form onsubmit="submitForm(event)">
+    <div class="md-field">
+      <label for="email">Admin Email</label>
+      <div class="md-input-wrap">
+        <i class="fa-solid fa-envelope lead"></i>
+        <input id="email" type="email" placeholder="admin@yourdomain.com" autocomplete="email" required>
+      </div>
     </div>
 
-    <div class="mode-banner" id="mode-banner">
-        <i class="fa-solid fa-shield-halved" id="banner-icon"></i>
-        <div id="banner-text">Checking admin panel status...</div>
+    <div class="md-field">
+      <label for="password">Password</label>
+      <div class="md-input-wrap">
+        <i class="fa-solid fa-lock lead"></i>
+        <input id="password" type="password" placeholder="Enter password" autocomplete="current-password" required>
+        <button type="button" class="pw-eye" onclick="togglePw('password',this)" aria-label="Show password"><i class="fa-regular fa-eye"></i></button>
+      </div>
     </div>
 
-    <form onsubmit="submitForm(event)">
-        <div class="field">
-            <i class="fa-solid fa-envelope"></i>
-            <input id="email" type="email" placeholder="Admin Email Address" autocomplete="email" required>
-        </div>
-        <div class="field">
-            <i class="fa-solid fa-lock"></i>
-            <input id="password" type="password" placeholder="Admin Password" autocomplete="current-password" required>
-        </div>
-        <div class="field" id="confirm-field">
-            <i class="fa-solid fa-key"></i>
-            <input id="confirm" type="password" placeholder="Confirm Admin Password" autocomplete="new-password">
-        </div>
-        <div id="err" class="err"></div>
-        <button class="btn" type="submit" id="submit-btn">
-            <i class="fa-solid fa-right-to-bracket"></i> Sign In to Dashboard
-        </button>
-    </form>
+    <div class="md-field" id="confirm-field">
+      <label for="confirm">Confirm Password</label>
+      <div class="md-input-wrap">
+        <i class="fa-solid fa-check-double lead"></i>
+        <input id="confirm" type="password" placeholder="Repeat password" autocomplete="new-password">
+      </div>
+    </div>
 
-    <div class="foot">XV GUILD GLORY OB55 • ADMIN ONLY</div>
-</div>
+    <div id="err-box" class="err-box"><i class="fa-solid fa-circle-exclamation"></i><span id="err-txt"></span></div>
+
+    <button class="md-btn" type="submit" id="submit-btn">
+      <i class="fa-solid fa-arrow-right-to-bracket"></i>
+      <span>Continue</span>
+    </button>
+  </form>
+
+  <div class="foot-pill">
+    <span class="dot"></span> Single-Owner Admin Console • OB55
+  </div>
+</main>
 
 <script>
 let isSetupMode = false;
 
-async function initAuthMode(){
-    try{
-        const r = await fetch("/api/auth/status");
-        const d = await r.json();
-        if(d.authenticated){
-            location.href = "/dashboard";
-            return;
-        }
-        isSetupMode = Boolean(d.setup_required);
-        const sub = document.getElementById("brand-sub");
-        const btxt = document.getElementById("banner-text");
-        const bic = document.getElementById("banner-icon");
-        const cfield = document.getElementById("confirm-field");
-        const btn = document.getElementById("submit-btn");
+function togglePw(id, btn){
+  const el = document.getElementById(id);
+  const open = el.type === "password";
+  el.type = open ? "text" : "password";
+  btn.innerHTML = open ? '<i class="fa-regular fa-eye-slash"></i>' : '<i class="fa-regular fa-eye"></i>';
+}
 
-        if(isSetupMode){
-            sub.innerText = "First-Time Admin Registration";
-            bic.className = "fa-solid fa-user-shield";
-            btxt.innerHTML = "<b>One-Time Admin Setup:</b> Register your master Admin Email & Password. Public sign-ups are permanently disabled.";
-            cfield.style.display = "block";
-            document.getElementById("confirm").required = true;
-            btn.innerHTML = '<i class="fa-solid fa-user-shield"></i> Create Admin & Open Dashboard';
-        } else {
-            sub.innerText = "Private Admin Sign In";
-            bic.className = "fa-solid fa-lock";
-            btxt.innerHTML = "<b>Admin-Only Panel:</b> Sign in with your registered Admin Email & Password to manage all guilds and bots.";
-            cfield.style.display = "none";
-            document.getElementById("confirm").required = false;
-            btn.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i> Sign In to Dashboard';
-        }
-    }catch(e){
-        document.getElementById("banner-text").innerText = "Enter your Admin Email & Password to continue.";
+function showErr(msg){
+  const box = document.getElementById("err-box");
+  const txt = document.getElementById("err-txt");
+  if(!msg){ box.classList.remove("show"); txt.textContent = ""; return; }
+  txt.textContent = msg;
+  box.classList.add("show");
+}
+
+async function initAuthMode(){
+  try{
+    const r = await fetch("/api/auth/status");
+    const d = await r.json();
+    if(d.authenticated){
+      location.href = "/dashboard";
+      return;
     }
+    isSetupMode = Boolean(d.setup_required);
+    const sub = document.getElementById("brand-sub");
+    const btxt = document.getElementById("banner-text");
+    const bic = document.getElementById("banner-icon");
+    const cfield = document.getElementById("confirm-field");
+    const btn = document.getElementById("submit-btn");
+
+    if(isSetupMode){
+      sub.textContent = "One-Time Admin Registration";
+      bic.className = "fa-solid fa-user-shield";
+      btxt.innerHTML = "<b>First-Time Setup:</b> Create your permanent Admin Email & Password. Public registration locks automatically afterward.";
+      cfield.style.display = "block";
+      document.getElementById("confirm").required = true;
+      btn.innerHTML = '<i class="fa-solid fa-user-check"></i><span>Register Admin & Open App</span>';
+    } else {
+      sub.textContent = "Sign in to Admin Dashboard";
+      bic.className = "fa-solid fa-fingerprint";
+      btxt.innerHTML = "<b>Protected Device Panel:</b> Enter your registered Admin Email & Password to access your OB55 squads.";
+      cfield.style.display = "none";
+      document.getElementById("confirm").required = false;
+      btn.innerHTML = '<i class="fa-solid fa-arrow-right-to-bracket"></i><span>Unlock Dashboard</span>';
+    }
+  }catch(e){
+    document.getElementById("banner-text").textContent = "Enter your Admin credentials to unlock.";
+  }
 }
 
 async function submitForm(e){
-    e.preventDefault();
-    const email = document.getElementById("email").value.trim().toLowerCase();
-    const password = document.getElementById("password").value;
-    const err = document.getElementById("err");
-    const btn = document.getElementById("submit-btn");
-    err.innerText = "";
+  e.preventDefault();
+  const email = document.getElementById("email").value.trim().toLowerCase();
+  const password = document.getElementById("password").value;
+  const btn = document.getElementById("submit-btn");
+  showErr("");
 
-    if(isSetupMode){
-        const confirm = document.getElementById("confirm").value;
-        if(password !== confirm){
-            err.innerText = "Passwords do not match!";
-            return;
-        }
-        if(password.length < 4){
-            err.innerText = "Password must be at least 4 characters!";
-            return;
-        }
+  if(isSetupMode){
+    const confirm = document.getElementById("confirm").value;
+    if(password !== confirm){
+      showErr("Passwords do not match");
+      return;
     }
+    if(password.length < 4){
+      showErr("Password must be at least 4 characters");
+      return;
+    }
+  }
 
-    btn.disabled = true;
-    try{
-        const endpoint = isSetupMode ? "/api/auth/setup" : "/api/auth/login";
-        const r = await fetch(endpoint, {
-            method: "POST",
-            headers: {"Content-Type": "application/json"},
-            body: JSON.stringify({email, password})
-        });
-        const d = await r.json();
-        if(d.ok){
-            location.href = "/dashboard";
-            return;
-        }
-        if(d.setup_required){
-            await initAuthMode();
-        }
-        err.innerText = d.error || "Authentication failed";
-    }catch(ex){
-        err.innerText = "Network error. Please try again.";
-    }finally{
-        btn.disabled = false;
+  btn.disabled = true;
+  try{
+    const endpoint = isSetupMode ? "/api/auth/setup" : "/api/auth/login";
+    const r = await fetch(endpoint, {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({email, password})
+    });
+    const d = await r.json();
+    if(d.ok){
+      location.href = "/dashboard";
+      return;
     }
+    if(d.setup_required){
+      await initAuthMode();
+    }
+    showErr(d.error || "Authentication failed");
+  }catch(ex){
+    showErr("Network connection error");
+  }finally{
+    btn.disabled = false;
+  }
 }
 
 initAuthMode();
