@@ -1,18 +1,42 @@
-# XV Guild Glory Bot OB55 — Private Admin-Only Web Dashboard
+# XV Guild Glory Bot OB55
 
-Single-owner, **Admin-Only** Free Fire OB55 Battle Royale Guild Glory Automation Panel.
+Private, single-owner **Android Material You Admin Dashboard** & **OB55 Battle Royale Guild Glory Engine**.
 
-## Key Features
-- **One-Time Admin Setup:** On first visit (`/`), register your **Admin Email & Password**. Public sign-ups are permanently disabled afterward — only your Admin Email & Password can sign in.
-- **Full OB55 Guild Glory Automation:**
-  - Launch 1–4 bot squads per Guild/Clan across all regions (`BD`, `IND`, `ID`, `ME`, `PK`, `VN`, `TH`, `BR`, `NA`).
-  - Live Weekly & Total Guild Glory telemetry, growth charts, baseline lock/reset, and per-bot match tracking.
-  - Squad & individual bot controls: Pause, Resume, Restart, Delete, Squad Info export, and manual Guest Bot import.
-  - Live Engine Tuning (`Max Parallel Matches`, `Idle Timeout`, `Search Timeout`, `Token Cache TTL`) & Live Console (`/index`).
+## Project Structure
+
+```text
+XV-Guild-Glory-Bot-Ob55/
+├── app.py                        # Clean application entry point
+├── requirements.txt              # Python dependencies
+├── README.md                     # Documentation
+└── src/
+    ├── paths.py                  # Centralized directory & data-storage paths
+    ├── server.py                 # AIOHTTP Admin Web Server & REST APIs
+    ├── core/
+    │   ├── br_engine.py          # OB55 Battle Royale TCP/UDP squad & match engine
+    │   └── guest_generator.py    # Multi-region Free Fire guest account generator
+    ├── proto/
+    │   ├── thunderFF_pb2.py      # Login & matchmaking protobuf definitions
+    │   ├── StartMatch_pb2.py     # UDP match start protobuf definitions
+    │   ├── infoClan_pb2.py       # Live guild/clan info protobuf definitions
+    │   ├── reqClan_pb2.py        # Clan join request protobuf definitions
+    │   └── message_ids.py        # Free Fire packet command ID registry
+    └── web/
+        ├── assets/
+        │   └── guild-emblem.png  # Custom XV Guild Glory app icon & emblem
+        └── templates/
+            ├── login.html        # One-time Admin registration & unlock screen
+            ├── dashboard.html    # Android Material You Admin Dashboard
+            └── index.html        # Live worker telemetry & engine log console
+```
+
+*(Runtime state, token caches, admin credentials, and active squad JSONs are automatically stored inside `data/` at runtime and excluded from Git.)*
 
 ## Quick Start
+
 ```bash
 pip install -r requirements.txt
 python app.py
 ```
-Open `http://localhost:20000` in your browser to complete your one-time Admin Registration.
+
+Open `http://localhost:20000` in your browser to register your master **Admin Email & Password** on first launch.

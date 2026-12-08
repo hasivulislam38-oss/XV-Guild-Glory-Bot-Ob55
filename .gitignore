@@ -2,6 +2,7 @@ __pycache__/
 *.py[cod]
 *$py.class
 .env
+data/
 accounts.json
 token_cache.json
 devices.json

@@ -35,11 +35,19 @@ from google_play_scraper import app as play_scraper
 from Crypto.Cipher import AES
 from Crypto.Util.Padding import pad
 from protobuf_decoder.protobuf_decoder import Parser
-from message_ids import MESSAGE_ID_TO_NAME
-import StartMatch_pb2
-import thunderFF_pb2
+from src.proto.message_ids import MESSAGE_ID_TO_NAME
+from src.proto import StartMatch_pb2, thunderFF_pb2
+from src.paths import (
+    ROOT_DIR as CURRENT_DIR,
+    ACCOUNTS_FILE,
+    TOKEN_CACHE_FILE,
+    DEVICES_FILE,
+    CLAN_STATE_FILE,
+    GLORY_FILE,
+    TEAMS_DIR,
+)
 try:
-    import reqClan_pb2
+    from src.proto import reqClan_pb2
     _CLAN_PB_AVAILABLE = True
 except Exception:
     _CLAN_PB_AVAILABLE = False
@@ -100,13 +108,6 @@ API_KEY = HEX_KEY.encode()
 REGION_LANG = {'ME': 'ar', 'IND': 'hi', 'ID': 'id', 'VN': 'vi', 'TH': 'th', 'BD': 'bn', 'PK': 'ur', 'TW': 'zh', 'RU': 'ru', 'SAC': 'es', 'BR': 'pt', 'NA': 'pt', 'SG': 'pt', 'US': 'pt'}
 WEB_HOST = '0.0.0.0'
 WEB_PORT = 20333
-CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
-ACCOUNTS_FILE = os.path.join(CURRENT_DIR, 'accounts.json')
-TOKEN_CACHE_FILE = os.path.join(CURRENT_DIR, 'token_cache.json')
-DEVICES_FILE = os.path.join(CURRENT_DIR, 'devices.json')
-CLAN_STATE_FILE = os.path.join(CURRENT_DIR, 'clan_state.json')
-GLORY_FILE = os.path.join(CURRENT_DIR, 'glory.json')
-TEAMS_DIR = os.path.join(CURRENT_DIR, 'teams')
 TOKEN_CACHE_TTL = 21600
 START_MATCH_INTERVAL = 0.15
 NEW_MATCH_DELAY = 0.005
