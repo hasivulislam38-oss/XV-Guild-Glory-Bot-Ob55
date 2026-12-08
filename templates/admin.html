@@ -318,22 +318,25 @@ button.adm-sm.danger{background:rgba(248,113,113,.1)!important;border-color:rgba
 
     <nav class="admin-nav" aria-label="Admin sections"><a class="active" href="#overview"><i class="fa-solid fa-chart-pie"></i>Overview</a><a href="#tg-bot-sec"><i class="fa-brands fa-telegram"></i>Telegram Bot</a><a href="#squads"><i class="fa-solid fa-server"></i>Live Squads</a><a href="#logs"><i class="fa-solid fa-terminal"></i>Live Logs</a><a href="#tools"><i class="fa-solid fa-wand-magic-sparkles"></i>Quick tools</a><a href="#engine"><i class="fa-solid fa-sliders"></i>Engine</a><a href="#coupons"><i class="fa-solid fa-ticket"></i>Coupons</a><a href="#users"><i class="fa-solid fa-users"></i>Users</a><a href="#history"><i class="fa-solid fa-clock-rotate-left"></i>History</a></nav>
 
-    <!-- Telegram Bot Live Connection & Admin UID Setup -->
+    <!-- Telegram Bot Live Configuration, Power Switch & Referral Control -->
     <div class="card section-card" id="tg-bot-sec" style="border-color:rgba(56,189,248,.28)">
         <div class="card-head" style="justify-content:space-between;flex-wrap:wrap;gap:10px">
             <div style="display:flex;align-items:center;gap:10px">
                 <div class="card-ic" style="background:rgba(56,189,248,.14);border-color:rgba(56,189,248,.35);color:#38bdf8"><i class="fa-brands fa-telegram"></i></div>
                 <div>
-                    <div class="card-title">Telegram Bot Connection & Admin UID Setup</div>
-                    <div style="font-size:11px;color:#94a3b8;margin-top:2px" id="tg-bot-sub">Connect your @BotFather token, set Admin Telegram UID(s), start bonus & per-bot pricing</div>
+                    <div class="card-title">Telegram Bot Configuration, Power ON/OFF & Referral System</div>
+                    <div style="font-size:11px;color:#94a3b8;margin-top:2px" id="tg-bot-sub">Control Telegram Bot power, Referral rewards, Force-Join channels & pricing (100% zero web links inside bot)</div>
                 </div>
             </div>
-            <span id="tg-status-pill" style="padding:5px 11px;border-radius:999px;font:700 11px JetBrains Mono,monospace;background:rgba(255,255,255,.06);color:#cbd5e1;border:1px solid rgba(255,255,255,.1)">Checking...</span>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                <span id="tg-status-pill" style="padding:5px 11px;border-radius:999px;font:700 11px JetBrains Mono,monospace;background:rgba(255,255,255,.06);color:#cbd5e1;border:1px solid rgba(255,255,255,.1)">Checking...</span>
+                <button class="adm-chip-btn emerald" type="button" id="tg-power-toggle" onclick="toggleTgBotPower()"><i class="fa-solid fa-power-off"></i><span>Bot Power: ON/OFF</span></button>
+            </div>
         </div>
         <div class="card-body">
             <div class="info" style="border-color:rgba(56,189,248,.25);background:rgba(56,189,248,.06)">
                 <i class="fa-brands fa-telegram" style="color:#38bdf8"></i>
-                <div>When a user sends <b>/start</b> in Telegram, they automatically get the <b>Free Start Bonus</b> (default 4 credits = 1 Full Squad). Put your numeric Telegram UID in <b>Admin Telegram UID(s)</b> to unlock the full <b>/admin</b> panel inside Telegram! (Send <code>/id</code> to the bot to see your UID).</div>
+                <div>Turning the Telegram Bot <b>OFF</b> only disconnects Telegram — your <b>Web Server & all active Free Fire Squad Bots keep running 24/7!</b> Inside Telegram, the bot is <b>100% pure user-only</b> and never exposes any web/Render/Railway URL.</div>
             </div>
             <div class="eng-grid" style="grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px">
                 <div class="field">
@@ -341,7 +344,7 @@ button.adm-sm.danger{background:rgba(248,113,113,.1)!important;border-color:rgba
                     <input id="tg-token" type="password" placeholder="e.g. 7412345678:AAHxxxxxxx...">
                 </div>
                 <div class="field">
-                    <label>Admin Telegram UID(s) (comma separated)</label>
+                    <label>Exempt / VIP Telegram UID(s) (optional)</label>
                     <input id="tg-admins" type="text" placeholder="e.g. 6123456789, 5987654321">
                 </div>
                 <div class="field">
@@ -349,7 +352,7 @@ button.adm-sm.danger{background:rgba(248,113,113,.1)!important;border-color:rgba
                     <input id="tg-support" type="text" placeholder="e.g. r4advai (without @)">
                 </div>
             </div>
-            <div class="eng-grid" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-top:4px">
+            <div class="eng-grid" style="grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:12px;margin-top:4px">
                 <div class="field">
                     <label>Free /start Bonus Credits</label>
                     <input id="tg-bonus" type="number" min="0" max="1000" value="4">
@@ -357,6 +360,17 @@ button.adm-sm.danger{background:rgba(248,113,113,.1)!important;border-color:rgba
                 <div class="field">
                     <label>Credits Cost per 1 Bot (Squad = 4x)</label>
                     <input id="tg-cost" type="number" min="1" max="100" value="1">
+                </div>
+                <div class="field">
+                    <label>Referral System</label>
+                    <select id="tg-ref-enabled" style="width:100%;height:42px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.12);color:#f8fafc;padding:0 12px;font-size:13px">
+                        <option value="true" selected>🟢 ON (Users Can Invite & Earn)</option>
+                        <option value="false">🔴 OFF (Disabled)</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label>Credits Per Referral (Invite Bonus)</label>
+                    <input id="tg-ref-bonus" type="number" min="0" max="500" step="0.5" value="1">
                 </div>
                 <div class="field">
                     <label>When User Leaves Channel</label>
@@ -367,15 +381,26 @@ button.adm-sm.danger{background:rgba(248,113,113,.1)!important;border-color:rgba
                 </div>
             </div>
             <div class="field" style="margin-top:6px">
-                <label>Force-Join Channel(s) — Must Join to Use Bot (Make Bot Admin in Channel!)</label>
+                <label>Force-Join Channel(s) — Must Join to Use Bot & Claim Bonus (Make Bot Admin in Channel!)</label>
                 <textarea id="tg-channels" rows="2" placeholder="e.g. @r4advai_official   OR   -1001234567890 | https://t.me/+InviteLink | Official Channel" style="min-height:58px"></textarea>
             </div>
             <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:8px">
-                <button class="btn btn-gold" type="button" onclick="saveTgBot('save_and_connect')" id="tg-connect-btn"><i class="fa-solid fa-plug"></i> Save & Connect Bot</button>
-                <button class="btn" type="button" onclick="saveTgBot('save_only')" style="background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);color:#e2e8f0"><i class="fa-solid fa-floppy-disk"></i> Save Settings Only</button>
-                <button class="btn btn-danger" type="button" onclick="saveTgBot('stop')" id="tg-stop-btn"><i class="fa-solid fa-power-off"></i> Stop Bot</button>
+                <button class="btn btn-gold" type="button" onclick="saveTgBot('save_and_connect')" id="tg-connect-btn"><i class="fa-solid fa-plug"></i> Save & Turn Bot ON</button>
+                <button class="btn" type="button" onclick="saveTgBot('save_only')" style="background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);color:#e2e8f0"><i class="fa-solid fa-floppy-disk"></i> Save Config Only</button>
+                <button class="btn btn-danger" type="button" onclick="saveTgBot('stop')" id="tg-stop-btn"><i class="fa-solid fa-power-off"></i> Turn Bot OFF (Keep Server Running)</button>
             </div>
             <div id="tg-msg" class="msg"></div>
+
+            <!-- Telegram Broadcast from Web Admin -->
+            <div style="margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.08)">
+                <div class="field" style="margin-bottom:8px">
+                    <label><i class="fa-solid fa-paper-plane" style="color:#38bdf8;margin-right:5px"></i>Send Direct Broadcast to All Telegram Bot Users</label>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap">
+                        <input id="tg-bcast-txt" type="text" placeholder="Write announcement for Telegram users (no web links needed)..." style="flex:1;min-width:220px">
+                        <button class="btn btn-violet" type="button" onclick="sendTgBroadcast()"><i class="fa-solid fa-bullhorn"></i> Broadcast to Bot</button>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -578,25 +603,37 @@ async function refreshAll(){
     loadStats(); loadTgStatus(); loadSquads(); loadLogs(); loadEngineSettings(); loadCoupons(); loadUsers(); loadNotices(); loadHistory();
 }
 
+let _tgCurrentlyRunning = false;
 async function loadTgStatus(){
     try{
         const r = await fetch("/api/admin/tg/status");
         const d = await r.json();
         if(!d.ok) return;
+        _tgCurrentlyRunning = Boolean(d.running);
         const pill = document.getElementById("tg-status-pill");
         const sub = document.getElementById("tg-bot-sub");
+        const pwrBtn = document.getElementById("tg-power-toggle");
+        if(pwrBtn){
+            if(d.running){
+                pwrBtn.className = "adm-chip-btn danger";
+                pwrBtn.innerHTML = `<i class="fa-solid fa-power-off"></i><span>Turn Bot OFF</span>`;
+            } else {
+                pwrBtn.className = "adm-chip-btn emerald";
+                pwrBtn.innerHTML = `<i class="fa-solid fa-power-off"></i><span>Turn Bot ON</span>`;
+            }
+        }
         if(d.running && d.bot_info){
-            pill.innerHTML = `<i class="fa-solid fa-circle" style="color:#4ade80;font-size:8px;margin-right:5px"></i>ONLINE @${esc(d.bot_info.username)}`;
+            pill.innerHTML = `<i class="fa-solid fa-circle" style="color:#4ade80;font-size:8px;margin-right:5px"></i>BOT ON · @${esc(d.bot_info.username)}`;
             pill.style.background = "rgba(34,197,94,.14)";
             pill.style.borderColor = "rgba(34,197,94,.4)";
             pill.style.color = "#4ade80";
-            sub.innerHTML = `Connected to <a href="https://t.me/${esc(d.bot_info.username)}" target="_blank" style="color:#38bdf8;font-weight:700;text-decoration:none">@${esc(d.bot_info.username)}</a> · Updates handled: <b>${d.processed_updates||0}</b> · Admin UIDs: <b>${(d.admin_ids||[]).length}</b>`;
+            sub.innerHTML = `Connected to <a href="https://t.me/${esc(d.bot_info.username)}" target="_blank" style="color:#38bdf8;font-weight:700;text-decoration:none">@${esc(d.bot_info.username)}</a> · Updates: <b>${d.processed_updates||0}</b> · Referral: <b>${d.referral_enabled !== false ? ("+"+d.referral_bonus+" Cr") : "OFF"}</b>`;
         } else {
-            pill.innerHTML = d.last_error ? `ERROR` : (d.has_token ? "STOPPED" : "NOT CONNECTED");
+            pill.innerHTML = d.last_error ? `ERROR` : (d.has_token ? "BOT OFF (SERVER RUNNING)" : "NOT CONFIGURED");
             pill.style.background = d.last_error ? "rgba(239,68,68,.15)" : "rgba(255,255,255,.06)";
             pill.style.borderColor = d.last_error ? "rgba(239,68,68,.4)" : "rgba(255,255,255,.12)";
             pill.style.color = d.last_error ? "#f87171" : "#94a3b8";
-            sub.innerText = d.last_error ? ("Bot Error: " + d.last_error) : "Paste your @BotFather token & Admin UID below to activate Telegram Bot";
+            sub.innerText = d.last_error ? ("Bot Error: " + d.last_error) : "Telegram Bot is currently OFF — Web Dashboard & all FF Squad Bots continue running normally";
         }
         if(!_tgLoadedOnce){
             _tgLoadedOnce = true;
@@ -605,10 +642,46 @@ async function loadTgStatus(){
             document.getElementById("tg-bonus").value = d.start_bonus ?? 4;
             document.getElementById("tg-cost").value = d.cost_per_bot ?? 1;
             document.getElementById("tg-support").value = d.support_username || "";
+            if(document.getElementById("tg-ref-enabled")) document.getElementById("tg-ref-enabled").value = (d.referral_enabled !== false) ? "true" : "false";
+            if(document.getElementById("tg-ref-bonus")) document.getElementById("tg-ref-bonus").value = d.referral_bonus ?? 1;
             if(document.getElementById("tg-channels")) document.getElementById("tg-channels").value = d.force_channels_text || "";
             if(document.getElementById("tg-lock-leave")) document.getElementById("tg-lock-leave").value = (d.lock_on_leave !== false) ? "true" : "false";
         }
     }catch(e){}
+}
+
+async function toggleTgBotPower(){
+    const nextState = !_tgCurrentlyRunning;
+    try{
+        const r = await fetch("/api/admin/tg/save", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({action: "toggle", enabled: nextState})
+        });
+        const d = await r.json();
+        toast(d.ok ? (d.message || (nextState ? "Telegram Bot ON" : "Telegram Bot OFF")) : (d.error || "Failed"), d.ok ? "success" : "error");
+        await loadTgStatus();
+    }catch(e){ toast("Network error", "error"); }
+}
+
+async function sendTgBroadcast(){
+    const el = document.getElementById("tg-bcast-txt");
+    const message = (el?.value || "").trim();
+    if(!message){ toast("Enter broadcast message first", "error"); return; }
+    try{
+        const r = await fetch("/api/admin/tg/save", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({action: "broadcast", message})
+        });
+        const d = await r.json();
+        if(d.ok){
+            toast(d.message || "Broadcast sent!", "success");
+            if(el) el.value = "";
+        } else {
+            toast(d.error || "Broadcast failed", "error");
+        }
+    }catch(e){ toast("Network error", "error"); }
 }
 
 async function saveTgBot(action){
@@ -618,6 +691,8 @@ async function saveTgBot(action){
     const adminsVal = document.getElementById("tg-admins").value.trim();
     const bonusVal = parseInt(document.getElementById("tg-bonus").value || "4", 10);
     const costVal = parseInt(document.getElementById("tg-cost").value || "1", 10);
+    const refEnVal = (document.getElementById("tg-ref-enabled")?.value || "true") === "true";
+    const refBonusVal = parseFloat(document.getElementById("tg-ref-bonus")?.value || "1");
     const supVal = document.getElementById("tg-support").value.trim();
     const chVal = (document.getElementById("tg-channels")?.value || "").trim();
     const lockLeaveVal = (document.getElementById("tg-lock-leave")?.value || "true") === "true";
@@ -628,6 +703,8 @@ async function saveTgBot(action){
         lock_on_leave: lockLeaveVal,
         start_bonus: isNaN(bonusVal) ? 4 : bonusVal,
         cost_per_bot: isNaN(costVal) ? 1 : costVal,
+        referral_enabled: refEnVal,
+        referral_bonus: isNaN(refBonusVal) ? 1 : refBonusVal,
         support_username: supVal
     };
     if(tokVal) payload.bot_token = tokVal;
@@ -1029,6 +1106,7 @@ async function loadUsers(){
         if(!d.ok || !d.users || !d.users.length){ box.innerHTML = '<div class="empty"><i class="fa-solid fa-users"></i>No users yet</div>'; return; }
         box.innerHTML = d.users.map(u => {
             const tgTag = u.tg_id ? ` · <span style="color:#38bdf8"><i class="fa-brands fa-telegram"></i> UID: ${esc(u.tg_id)}${u.tg_username ? " (@"+esc(u.tg_username)+")" : ""}</span>` : "";
+            const refTag = u.referral_count ? ` · <span style="color:#4ade80">Refs: <b>${u.referral_count}</b> (+${u.referral_earned||0} cr)</span>` : "";
             const stBadge = u.banned
                 ? ` <span style="color:#f87171;font-size:10px;font-weight:800;padding:2px 6px;border-radius:6px;background:rgba(248,113,113,.15)">BANNED</span>`
                 : (u.access_revoked
@@ -1043,7 +1121,7 @@ async function loadUsers(){
             return `
             <div class="row" style="flex-wrap:wrap;gap:10px">
                 <div style="flex:1;min-width:170px"><div class="user-name">${esc(u.username)} <span style="color:#ecd084;font-family:JetBrains Mono,monospace;font-size:12px">(${u.credits} cr)</span>${stBadge}</div>
-                    <div class="user-meta">${(u.guilds||[]).length} squads launched${tgTag}</div></div>
+                    <div class="user-meta">${(u.guilds||[]).length} squads launched${tgTag}${refTag}</div></div>
                 <div class="adm-acts">
                     ${accessBtn}
                     ${vipBtn}

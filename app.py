@@ -3595,6 +3595,8 @@ async def api_admin_users(request):
             "access_revoked": bool(v.get("access_revoked", False)),
             "banned": bool(v.get("banned", False)),
             "vip_bypass": bool(v.get("vip_bypass", False)),
+            "referral_count": int(v.get("referral_count", 0) or 0),
+            "referral_earned": v.get("referral_earned", 0),
         }
         for k, v in load_users().items()
     ]
@@ -4309,11 +4311,34 @@ async def api_admin_tg_save(request):
         return aiohttp.web.json_response({"ok": False, "error": "Unauthorized"})
     body = await request.json()
     action = str(body.get("action") or "save_and_connect").strip().lower()
+
+    if action == "broadcast":
+        b_msg = str(body.get("message") or "").strip()
+        if not b_msg:
+            return aiohttp.web.json_response({"ok": False, "error": "Broadcast message cannot be empty."})
+        ok_b, msg_b, sent_cnt = await tg_bot_manager.broadcast_message(b_msg)
+        return aiohttp.web.json_response({"ok": ok_b, "message": msg_b if ok_b else None, "error": None if ok_b else msg_b, "sent": sent_cnt})
+
     cfg = tg_bot_manager.save_config(body)
 
     if action == "stop":
-        await tg_bot_manager.stop()
-        return aiohttp.web.json_response({"ok": True, "message": "Telegram Bot stopped.", **tg_bot_manager.get_public_status()})
+        await tg_bot_manager.stop(persist_disabled=True)
+        return aiohttp.web.json_response({"ok": True, "message": "Telegram Bot turned OFF (Web Server & FF Squad Bots remain running).", **tg_bot_manager.get_public_status()})
+
+    if action == "toggle":
+        want_on = bool(body.get("enabled", not tg_bot_manager.running))
+        if not want_on:
+            await tg_bot_manager.stop(persist_disabled=True)
+            return aiohttp.web.json_response({"ok": True, "message": "Telegram Bot turned OFF (Web Server & FF Squad Bots remain running).", **tg_bot_manager.get_public_status()})
+        if not cfg.get("bot_token"):
+            return aiohttp.web.json_response({"ok": False, "error": "Please save a valid Telegram Bot Token first."})
+        ok_start, msg_start = await tg_bot_manager.start(cfg["bot_token"])
+        return aiohttp.web.json_response({
+            "ok": ok_start,
+            "message": msg_start if ok_start else None,
+            "error": None if ok_start else msg_start,
+            **tg_bot_manager.get_public_status(),
+        })
 
     if action in ("save_and_connect", "connect", "restart"):
         if not cfg.get("bot_token"):
@@ -4325,6 +4350,10 @@ async def api_admin_tg_save(request):
             "error": None if ok_start else msg_start,
             **tg_bot_manager.get_public_status(),
         })
+
+    # save_only -> if bot is currently running and user explicitly set enabled=False, stop it cleanly
+    if "enabled" in body and not bool(body["enabled"]) and tg_bot_manager.running:
+        await tg_bot_manager.stop(persist_disabled=True)
 
     return aiohttp.web.json_response({"ok": True, "message": "Settings saved.", **tg_bot_manager.get_public_status()})
 
@@ -4421,14 +4450,16 @@ async def main():
     print_info(f"Live Console     : http://localhost:{WEB_PORT}/index")
     print_info(f"Admin Panel      : http://localhost:{WEB_PORT}/admin-panel")
 
-    # Auto-connect Telegram Bot if token is configured
+    # Auto-connect Telegram Bot only if enabled=True and token is configured
     tg_cfg = tg_bot_manager.load_config()
-    if tg_cfg.get("bot_token") and tg_cfg.get("auto_start", True):
+    if tg_cfg.get("bot_token") and tg_cfg.get("enabled", True):
         ok_tg, msg_tg = await tg_bot_manager.start(tg_cfg["bot_token"])
         if ok_tg:
             print_success(f"Telegram Bot Online -> {msg_tg}")
         else:
             print_warning(f"Telegram Bot auto-start warning: {msg_tg}")
+    elif tg_cfg.get("bot_token") and not tg_cfg.get("enabled", True):
+        print_info("Telegram Bot is set to OFF in Admin Panel (Web Server & FF Bots running normally).")
 
     # Autoload active squad files
     existing_teams = load_all_team_files()
